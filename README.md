@@ -68,8 +68,11 @@ Compose 会同时启动 `postgres:16`（服务名 `db`）与应用容器，通�
 cd web && npm test && npm run build && cd ..
 
 # 后端
-pip install -r api/requirements-dev.txt
+pip install -r api/requirements-dev.txt aiohttp
 pytest api/tests -q
+
+# Socket.IO 端到端冒烟（需后端已在 8000 启动，双客户端验证同步/权限/快照）
+PYTHONPATH=. python api/tests/e2e_socket_check.py
 ```
 
 测试环境不依赖外部 PostgreSQL：未设置 `DATABASE_URL` 时自动使用 SQLite 兼容层。
@@ -87,4 +90,6 @@ docker-compose.yml   应用 + PostgreSQL 编排
 
 ## 状态
 
-阶段 0（工程骨架）与阶段 1（账号体系）已完成并通过测试：前端 8 项、后端 16 项测试全部通过，`npm run build` 与 `docker compose config` 校验通过。测试结构为 `unit/` + `integration/`。持久化已迁移至 PostgreSQL 16（测试保留 SQLite 兼容层）。
+阶段 0（工程骨架）、阶段 1（账号体系）、阶段 2（画布与贴纸）已完成并通过测试：前端 15 项、后端 35 项测试通过，`npm run build` 与 `docker compose config` 校验通过，Socket.IO 双客户端端到端冒烟通过。测试结构为 `unit/` + `integration/`。持久化已迁移至 PostgreSQL 16（测试保留 SQLite 兼容层）。
+
+阶段 2 已实现：1920×1080 虚拟画布等比缩放、三模式工具栏（新增/拖动/点赞）、贴纸气泡编辑与字数校验、服务端权威校验（作者编辑/拖动、不可自赞）、拖动过程节流广播、点赞按接收者派生、全量快照 `wall:state` 与在线用户去重、客户端乐观更新与失败回滚。GUI 交互入口在登录后画布。

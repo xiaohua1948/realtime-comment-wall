@@ -61,16 +61,18 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function check() {
+  async function check(): Promise<boolean> {
     if (!localStorage.getItem(TOKEN_KEY)) {
       ready.value = true
-      return
+      return false
     }
     try {
       user.value = await authApi.me()
+      return true
     } catch {
       user.value = null
       localStorage.removeItem(TOKEN_KEY)
+      return false
     } finally {
       ready.value = true
     }

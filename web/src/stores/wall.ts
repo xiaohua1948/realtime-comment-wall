@@ -1,0 +1,150 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import * as socketApi from '../api/socket'
+import type { Comment, Mode, User } from '../api/types'
+
+export const useWallStore = defineStore('wall', () => {
+  const comments = ref<Comment[]>([])
+  const onlineUsers = ref<User[]>([])
+  const viewerId = ref('')
+  const mode = ref<Mode>('create')
+  const connected = ref(false)
+  const lastUpdatedAt = ref(0)
+
+  const myComments = computed(() => comments.value.filter((c) => c.authorId === viewerId.value))
+  const totalCount = computed(() => comments.value.length)
+
+  function upsert(comment: Comment) {
+    const idx = comments.value.findIndex((c) => c.id === comment.id)
+    if (idx >= 0) comments.value[idx] = comment
+    else comments.value.push(comment)
+    lastUpdatedAt.value = Date.now()
+  }
+
+  function setPosition(id: string, x: number, y: number) {
+    const comment = comments.value.find((c) => c.id === id)
+    if (comment) {
+      comment.x = x
+      comment.y = y
+    }
+  }
+
+  /** 连接评论墙，注册全部实时事件。 */
+  function connect() {
+    socketApi.connectSocket({
+      onState: ({ comments: list, onlineUsers: users, viewerId: vid }) => {
+        comments.value = list
+        onlineUsers.value = users
+        viewerId.value = vid
+        connected.value = true
+      },
+      onPresence: (users) => { onlineUsers.value = users },
+      onCreated: upsert,
+      onUpdated: upsert,
+      onMoving: ({ id, x, y }) => setPosition(id, x, y),
+      onMoved: ({ id, x, y }) => setPosition(id, x, y),
+      onLiked: ({ id, likeCount, likedByMe }) => {
+        const comment = comments.value.find((c) => c.id === id)
+        if (comment) {
+          comment.likeCount = likeCount
+          comment.likedByMe = likedByMe
+        }
+      },
+      onDisconnect: () => { connected.value = false },
+      onConnectError: () => { connected.value = false },
+    })
+  }
+
+  function disconnect() {
+    socketApi.disconnectSocket()
+    connected.value = false
+    comments.value = []
+    onlineUsers.value = []
+  }
+
+  function setMode(next: Mode) {
+    mode.value = next
+  }
+
+  /** 新增：乐观插入临时贴纸，ack 失败则回滚。 */
+  async function addComment(content: string, x: number, y: number): Promise<string | null> {
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const optimistic: Comment = {
+      id: tempId, authorId: viewerId.value, content, x, y,
+      mood: 'neutral', likeCount: 0, likedByMe: false,
+      createdAt: Date.now(), updatedAt: Date.now(),
+    }
+    comments.value.push(optimistic)
+
+    const res = await socketApi.createComment(content, x, y)
+    if (!res.ok || !res.data) {
+      comments.value = comments.value.filter((c) => c.id !== tempId)
+      return res.error || '发布失败'
+    }
+    // 用服务端返回的真实贴纸替换临时项
+    comments.value = comments.value.filter((c) => c.id !== tempId)
+    upsert(res.data as Comment)
+    return null
+  }
+
+  /** 编辑：乐观更新，ack 失败回滚到旧内容。 */
+  async function editComment(id: string, content: string): Promise<string | null> {
+    const target = comments.value.find((c) => c.id === id)
+    if (!target) return '贴纸不存在'
+    const oldContent = target.content
+    target.content = content
+
+    const res = await socketApi.updateComment(id, content)
+    if (!res.ok) {
+      target.content = oldContent
+      return res.error || '编辑失败'
+    }
+    return null
+  }
+
+  /** 移动落库：乐观保留位置，ack 失败回滚。 */
+  async function moveComment(id: string, x: number, y: number): Promise<string | null> {
+    const target = comments.value.find((c) => c.id === id)
+    if (!target) return null
+    const oldX = target.x
+    const oldY = target.y
+
+    const res = await socketApi.moveComment(id, x, y)
+    if (!res.ok) {
+      target.x = oldX
+      target.y = oldY
+      return res.error || '移动失败'
+    }
+    return null
+  }
+
+  function movingComment(id: string, x: number, y: number) {
+    setPosition(id, x, y)
+    socketApi.movingComment(id, x, y)
+  }
+
+  /** 点赞：乐观切换，ack 失败回滚。 */
+  async function toggleLike(id: string): Promise<string | null> {
+    const target = comments.value.find((c) => c.id === id)
+    if (!target) return null
+    const wasLiked = target.likedByMe
+    const oldCount = target.likeCount
+
+    target.likedByMe = !wasLiked
+    target.likeCount += wasLiked ? -1 : 1
+
+    const res = await socketApi.likeComment(id, !wasLiked)
+    if (!res.ok) {
+      target.likedByMe = wasLiked
+      target.likeCount = oldCount
+      return res.error || '点赞失败'
+    }
+    return null
+  }
+
+  return {
+    comments, onlineUsers, viewerId, mode, connected, lastUpdatedAt,
+    myComments, totalCount, connect, disconnect, setMode,
+    addComment, editComment, moveComment, movingComment, toggleLike,
+  }
+})

@@ -48,3 +48,27 @@ class CommentOut(BaseModel):
     likedByMe: bool = False
     createdAt: int
     updatedAt: int
+
+
+# ---- Socket.IO 事件载荷（服务端权威校验） ----
+
+class CommentCreateIn(BaseModel):
+    content: str = Field(max_length=200)
+    x: float
+    y: float
+
+
+class CommentUpdateIn(BaseModel):
+    id: str = Field(min_length=1)
+    content: str = Field(max_length=200)
+
+
+class CommentMoveIn(BaseModel):
+    id: str = Field(min_length=1)
+    x: float
+    y: float
+
+
+class CommentLikeIn(BaseModel):
+    id: str = Field(min_length=1)
+    liked: bool

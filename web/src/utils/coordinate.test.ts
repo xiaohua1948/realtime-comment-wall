@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, toVirtual, VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from './coordinate'
+import { clamp, computeLayout, toVirtual, VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from './coordinate'
 
 describe('coordinate utils', () => {
   it('clamps values into range', () => {
@@ -27,5 +27,23 @@ describe('coordinate utils', () => {
     expect(point.x).toBe(0)
     expect(point.y).toBe(VIRTUAL_HEIGHT)
     expect(VIRTUAL_WIDTH).toBe(1920)
+  })
+
+  it('computeLayout 在不同宽高比下保持等比并居中', () => {
+    // 16:9 容器：无黑边
+    const exact = computeLayout(1920, 1080)
+    expect(exact.scale).toBe(1)
+    expect(exact.offsetX).toBe(0)
+    expect(exact.offsetY).toBe(0)
+
+    // 超宽容器（高度受限）：左右黑边，上下无黑边
+    const wide = computeLayout(2000, 600)
+    expect(wide.offsetX).toBeGreaterThan(0)
+    expect(wide.offsetY).toBeCloseTo(0, 5)
+
+    // 高窄容器（宽度受限）：上下黑边，左右无黑边
+    const tall = computeLayout(800, 900)
+    expect(tall.offsetY).toBeGreaterThan(0)
+    expect(tall.offsetX).toBeCloseTo(0, 5)
   })
 })

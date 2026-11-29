@@ -1,14 +1,32 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
-import { onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import AuthDialog from './components/AuthDialog.vue'
+import WallCanvas from './components/WallCanvas.vue'
+import Toolbar from './components/Toolbar.vue'
 import { useAuthStore } from './stores/auth'
+import { useWallStore } from './stores/wall'
 
 const auth = useAuthStore()
+const wall = useWallStore()
 
-onMounted(() => auth.check())
+const onlineCount = computed(() => wall.onlineUsers.length)
+const updatedLabel = computed(() => {
+  const d = new Date(wall.lastUpdatedAt || Date.now())
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+})
+
+onMounted(() => {
+  auth.check().then((ok) => {
+    if (ok) wall.connect()
+  })
+})
+
+onBeforeUnmount(() => wall.disconnect())
 
 async function handleLogout() {
+  wall.disconnect()
   await auth.logout()
   ElMessage.success('已退出登录')
 }
@@ -31,7 +49,12 @@ async function handleLogout() {
           <small>EagleEye feedback wall</small>
         </div>
       </div>
+      <div class="board-summary">
+        <span class="summary-title">共反馈 {{ wall.totalCount }} 条建议</span>
+        <span class="summary-time">{{ updatedLabel }} 更新</span>
+      </div>
       <div class="user-area">
+        <span class="online-chip"><i class="dot dot-green" />{{ onlineCount }} 人在线</span>
         <span class="avatar" :style="{ background: auth.user.color }">
           {{ auth.user.nickname.slice(0, 1) }}
         </span>
@@ -43,17 +66,27 @@ async function handleLogout() {
       </div>
     </header>
 
-    <main class="workspace-body">
-      <section class="welcome-card">
-        <p class="eyebrow">STAGE 01 · ACCOUNT READY</p>
-        <h1>你好，{{ auth.user.nickname }}</h1>
-        <p class="lead">账号体系已就绪。下一阶段将在这里打开共享画布，你可以点击任意位置留下评论。</p>
-        <div class="status-row">
-          <span class="status-chip"><i class="dot dot-green" />登录状态正常</span>
-          <span class="status-chip muted">画布功能开发中</span>
+    <div class="workspace-body">
+      <aside class="presence-rail" aria-label="在线成员">
+        <div
+          v-for="user in wall.onlineUsers"
+          :key="user.id"
+          class="presence-avatar"
+          :style="{ background: user.color }"
+          :title="user.nickname"
+        >
+          {{ user.nickname.slice(0, 1) }}
+        </div>
+        <span v-if="onlineCount === 0" class="presence-empty">—</span>
+      </aside>
+
+      <section class="canvas-area">
+        <WallCanvas />
+        <div class="toolbar-dock">
+          <Toolbar :mode="wall.mode" @change="wall.setMode" />
         </div>
       </section>
-    </main>
+    </div>
   </div>
 </template>
 
@@ -69,17 +102,22 @@ async function handleLogout() {
   font-size: 13px;
 }
 .workspace {
-  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
   background: var(--wall-bg);
+  overflow: hidden;
 }
 .topbar {
   height: 72px;
-  padding: 0 40px;
+  padding: 0 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   background: var(--wall-surface);
   border-bottom: 1px solid var(--wall-line);
+  z-index: 10;
 }
 .brand,
 .user-area {
@@ -100,6 +138,19 @@ async function handleLogout() {
   font-size: 11px;
   color: var(--wall-ink-soft);
 }
+.board-summary { text-align: center; }
+.summary-title { display: block; font-size: 15px; font-weight: 500; }
+.summary-time { display: block; margin-top: 2px; font-size: 10px; color: var(--wall-ink-soft); }
+.online-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--wall-brand-soft);
+  color: var(--wall-brand-deep);
+  font-size: 11px;
+}
 .avatar {
   width: 36px;
   height: 36px;
@@ -110,61 +161,52 @@ async function handleLogout() {
   font-size: 14px;
 }
 .workspace-body {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 64px 32px;
-}
-.welcome-card {
-  padding: 48px;
-  border-radius: var(--wall-radius-lg);
-  background: var(--wall-surface);
-  box-shadow: var(--wall-shadow);
-}
-.eyebrow {
-  margin: 0 0 14px;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  color: var(--wall-brand);
-}
-h1 {
-  margin: 0 0 14px;
-  font-size: 32px;
-  font-weight: 500;
-}
-.lead {
-  margin: 0 0 28px;
-  max-width: 620px;
-  font-size: 14px;
-  line-height: 1.8;
-  color: var(--wall-ink-soft);
-}
-.status-row {
+  flex: 1;
   display: flex;
-  gap: 12px;
+  min-height: 0;
 }
-.status-chip {
-  display: inline-flex;
+.presence-rail {
+  width: 64px;
+  flex-shrink: 0;
+  padding: 16px 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: var(--wall-brand-soft);
-  color: var(--wall-brand-deep);
-  font-size: 12px;
+  gap: 12px;
+  background: var(--wall-surface);
+  border-right: 1px solid var(--wall-line);
+  overflow-y: auto;
 }
-.status-chip.muted {
-  background: var(--wall-bg-soft);
-  color: var(--wall-ink-soft);
-}
-.dot {
-  width: 7px;
-  height: 7px;
+.presence-avatar {
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 13px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(31, 45, 61, 0.14);
 }
+.presence-empty { color: var(--wall-ink-soft); font-size: 12px; }
+.canvas-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.toolbar-dock {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; }
 .dot-green { background: var(--wall-positive); }
-@media (max-width: 640px) {
-  .topbar { padding: 0 20px; }
-  .workspace-body { padding: 32px 20px; }
-  .welcome-card { padding: 32px 24px; }
+@media (max-width: 720px) {
+  .topbar { padding: 0 16px; }
+  .user-meta, .online-chip { display: none; }
+  .presence-rail { width: 48px; }
 }
 </style>
