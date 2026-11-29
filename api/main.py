@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from api.auth import router as auth_router
 from api.database import init_db
 from api.socket_app import sio
 
@@ -19,6 +20,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="实时评论墙", version="0.1.0", lifespan=lifespan)
+app.include_router(auth_router)
 
 
 @app.get("/health")

@@ -66,4 +66,4 @@ docker-compose.yml   容器编排
 
 ## 状态
 
-阶段 0（工程骨架）已完成并通过测试：前端 3 项、后端 3 项测试全部通过，`npm run build` 与 `docker compose config` 校验通过。
+阶段 0（工程骨架）与阶段 1（账号体系）已完成并通过测试：前端 6 项、后端 13 项测试全部通过，`npm run build` 与 `docker compose config` 校验通过。测试结构为 `unit/` + `integration/`。
