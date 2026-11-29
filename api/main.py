@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from api.auth import router as auth_router
 from api.database import init_db
-from api.socket_app import sio
+from api.socket_app import sio, token_watchdog
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "web" / "dist"
@@ -16,7 +17,15 @@ DIST = ROOT / "web" / "dist"
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await init_db()
-    yield
+    watchdog = asyncio.create_task(token_watchdog())
+    try:
+        yield
+    finally:
+        watchdog.cancel()
+        try:
+            await watchdog
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(title="实时评论墙", version="0.1.0", lifespan=lifespan)

@@ -9,6 +9,8 @@ ack 采用 python-socketio 5.x 机制：handler 的返回值即 ACK 载荷
 
 from __future__ import annotations
 
+import asyncio
+
 import socketio
 from pydantic import ValidationError
 from socketio.exceptions import ConnectionRefusedError
@@ -29,6 +31,31 @@ sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins="*")
 
 # sid -> 用户资料字典（在线列表与广播派生用）
 sid_to_user: dict[str, dict] = {}
+# sid -> token（运行期失效检测用，SC-03-3）
+sid_to_token: dict[str, str] = {}
+
+TOKEN_CHECK_INTERVAL = 10  # 秒，token 有效性巡检周期
+
+
+async def check_expired_tokens() -> None:
+    """巡检所有在线连接的 token，失效则通知客户端并断开连接。"""
+    expired_sids = [
+        sid for sid, token in list(sid_to_token.items())
+        if token and await resolve_token(token) is None
+    ]
+    for sid in expired_sids:
+        await sio.emit("auth:expired", to=sid)
+        await sio.disconnect(sid)
+
+
+async def token_watchdog() -> None:
+    """后台守护协程：周期性调用 token 巡检。"""
+    while True:
+        await asyncio.sleep(TOKEN_CHECK_INTERVAL)
+        try:
+            await check_expired_tokens()
+        except Exception:  # 守护任务不应因单次异常退出
+            pass
 
 
 def _ok(data=None) -> dict:
@@ -86,6 +113,7 @@ async def connect(sid: str, environ: dict, auth: dict | None = None) -> None:
         "color": user.color,
     }
     sid_to_user[sid] = profile
+    sid_to_token[sid] = token
 
     # 连接成功后立即下发全量快照（阶段 3 重连同样复用）
     unique_users = {u["id"]: u for u in sid_to_user.values()}.values()
@@ -105,6 +133,7 @@ async def connect(sid: str, environ: dict, auth: dict | None = None) -> None:
 @sio.event
 async def disconnect(sid: str) -> None:
     sid_to_user.pop(sid, None)
+    sid_to_token.pop(sid, None)
     await _broadcast_presence()
     print(f"[socket] disconnected: {sid}", flush=True)
 

@@ -94,4 +94,39 @@ describe('wall store', () => {
     store.setMode('like')
     expect(store.mode).toBe('like')
   })
+
+  it('断线进入 reconnecting，重连成功后 snapshot 整体替换（幂等不重复）', () => {
+    const store = useWallStore()
+    const h: Record<string, (...args: any[]) => void> = {}
+    api.connectSocket.mockImplementation((handlers) => Object.assign(h, handlers))
+
+    store.connect()
+    h.onState({ comments: [comment({ id: 'c1' })], onlineUsers: [], viewerId: 'u1' })
+    expect(store.comments).toHaveLength(1)
+    expect(store.connectionStatus).toBe('online')
+
+    // 断线 -> reconnecting
+    h.onDisconnect()
+    expect(store.connectionStatus).toBe('reconnecting')
+
+    // 重连成功：服务端下发快照整体替换，即使含同一贴纸也不重复
+    h.onConnected()
+    h.onState({ comments: [comment({ id: 'c1' }), comment({ id: 'c2' })], onlineUsers: [], viewerId: 'u1' })
+    expect(store.connectionStatus).toBe('online')
+    expect(store.comments).toHaveLength(2)
+    expect(store.comments.map((c: any) => c.id)).toEqual(['c1', 'c2'])
+  })
+
+  it('auth:expired 置位 authExpired 并停止重连状态', () => {
+    const store = useWallStore()
+    const h: Record<string, (...args: any[]) => void> = {}
+    api.connectSocket.mockImplementation((handlers) => Object.assign(h, handlers))
+
+    store.connect()
+    h.onAuthExpired()
+    expect(store.authExpired).toBe(true)
+    expect(store.connected).toBe(false)
+    expect(store.reconnecting).toBe(false)
+    expect(store.connectionStatus).toBe('offline')
+  })
 })

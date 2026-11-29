@@ -9,10 +9,16 @@ export const useWallStore = defineStore('wall', () => {
   const viewerId = ref('')
   const mode = ref<Mode>('create')
   const connected = ref(false)
+  const reconnecting = ref(false)
+  const authExpired = ref(false)
   const lastUpdatedAt = ref(0)
 
   const myComments = computed(() => comments.value.filter((c) => c.authorId === viewerId.value))
   const totalCount = computed(() => comments.value.length)
+  /** UI 连接状态：online / reconnecting / offline */
+  const connectionStatus = computed(() =>
+    connected.value ? 'online' : (reconnecting.value ? 'reconnecting' : 'offline')
+  )
 
   function upsert(comment: Comment) {
     const idx = comments.value.findIndex((c) => c.id === comment.id)
@@ -50,14 +56,31 @@ export const useWallStore = defineStore('wall', () => {
           comment.likedByMe = likedByMe
         }
       },
-      onDisconnect: () => { connected.value = false },
-      onConnectError: () => { connected.value = false },
+      // 首次连接与重连成功都会触发：重连时服务端自动下发 wall:state 全量快照，
+      // onState 整体替换 comments，天然幂等，不产生重复数据（SC-14-1）。
+      onConnected: () => {
+        connected.value = true
+        reconnecting.value = false
+      },
+      onDisconnect: () => {
+        connected.value = false
+        reconnecting.value = true  // socket.io 将自动重连
+      },
+      onConnectError: () => {
+        connected.value = false
+      },
+      onAuthExpired: () => {
+        authExpired.value = true
+        connected.value = false
+        reconnecting.value = false
+      },
     })
   }
 
   function disconnect() {
     socketApi.disconnectSocket()
     connected.value = false
+    reconnecting.value = false
     comments.value = []
     onlineUsers.value = []
   }
@@ -143,8 +166,9 @@ export const useWallStore = defineStore('wall', () => {
   }
 
   return {
-    comments, onlineUsers, viewerId, mode, connected, lastUpdatedAt,
-    myComments, totalCount, connect, disconnect, setMode,
+    comments, onlineUsers, viewerId, mode, connected, reconnecting, authExpired,
+    lastUpdatedAt, connectionStatus, myComments, totalCount,
+    connect, disconnect, setMode,
     addComment, editComment, moveComment, movingComment, toggleLike,
   }
 })

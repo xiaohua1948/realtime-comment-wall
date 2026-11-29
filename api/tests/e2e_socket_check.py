@@ -1,6 +1,7 @@
-"""端到端冒烟：真实 Socket.IO 双客户端验证阶段 2 事件同步。
+"""端到端冒烟：真实 Socket.IO 双客户端验证阶段 2/3 事件同步与重连。
 
-运行：python api/tests/e2e_socket_check.py（需后端已在 8000 启动）
+运行：PYTHONPATH=. python api/tests/e2e_socket_check.py（需后端已在 8000 启动）
+客户端需要 aiohttp（pip install aiohttp）。
 """
 
 import asyncio
@@ -39,24 +40,28 @@ async def client(token: str) -> socketio.AsyncClient:
     return c
 
 
+async def snapshot_of(token: str) -> dict:
+    """新建连接拉取一次全量快照后断开。"""
+    future: asyncio.Future = asyncio.Future()
+    c = socketio.AsyncClient()
+    c.on("wall:state", lambda p: future.done() or future.set_result(p))
+    await c.connect(URL, auth={"token": token}, transports=["websocket"])
+    snap = await asyncio.wait_for(future, timeout=5)
+    await c.disconnect()
+    return snap
+
+
 async def main() -> None:
     uid_a, token_a = await make_user("甲")
     uid_b, token_b = await make_user("乙")
 
     a, b = await client(token_a), await client(token_b)
-    state_a = asyncio.Future()
-    state_b = asyncio.Future()
-    a.on("wall:state", lambda p: state_a.done() or state_a.set_result(p))
-    b.on("wall:state", lambda p: state_b.done() or state_b.set_result(p))
 
     got_created_b = asyncio.Future()
     got_created_a = asyncio.Future()
     b.on("comment:created", lambda c: got_created_b.done() or got_created_b.set_result(c))
     a.on("comment:created", lambda c: got_created_a.done() or got_created_a.set_result(c))
 
-    # 等待初始快照（connect 后立即下发，可能已错过，用 wall:state 主动请求不可行；
-    # 直接新建连接来捕获快照）
-    await asyncio.sleep(0.3)
     print("[ok] 双客户端握手成功")
 
     ack = await a.call("comment:create", {"content": "协作很顺畅，建议很好", "x": 800, "y": 400}, timeout=5)
@@ -68,36 +73,41 @@ async def main() -> None:
     assert received["id"] == cid and received["x"] == 800
     print("[ok] B 实时收到 A 的新增贴纸（SC-06-1 / SC-12-1）")
 
-    # B 点赞 A 的贴纸
     like_ack = await b.call("comment:like", {"id": cid, "liked": True}, timeout=5)
     assert like_ack["ok"], like_ack
-    await asyncio.sleep(0.2)
     print("[ok] B 点赞成功")
 
-    # A 尝试修改 B 的贴纸 -> 用 B 建一张，A 改
     ack_b = await b.call("comment:create", {"content": "B 的卡片", "x": 100, "y": 100}, timeout=5)
     cid_b = ack_b["data"]["id"]
     bad = await a.call("comment:update", {"id": cid_b, "content": "篡改"}, timeout=5)
     assert not bad["ok"] and bad["error"] == "只能编辑自己的卡片", bad
     print("[ok] A 修改 B 的贴纸被拒绝（SC-07-2 / SC-11-1）")
 
-    # 新连接拉取全量快照
-    c = await client(token_a)
-    snap_future = asyncio.Future()
-    c.on("wall:state", lambda p: snap_future.done() or snap_future.set_result(p))
-    await c.disconnect()
-    c2 = socketio.AsyncClient()
-    c2.on("wall:state", lambda p: snap_future.done() or snap_future.set_result(p))
-    await c2.connect(URL, auth={"token": token_a}, transports=["websocket"])
-    snap = await asyncio.wait_for(snap_future, timeout=5)
+    snap = await snapshot_of(token_a)
     ids = {x["id"] for x in snap["comments"]}
     assert cid in ids and cid_b in ids, ids
     assert len(snap["onlineUsers"]) >= 2
-    print(f"[ok] 新连接快照包含 {len(ids)} 张贴纸、{len(snap['onlineUsers'])} 名在线用户（SC-13-1 / SC-04）")
+    print(f"[ok] 新连接快照含 {len(ids)} 张贴纸、{len(snap['onlineUsers'])} 名在线用户（SC-13-1 / SC-04）")
 
+    # SC-14-1：断线重连后拉取快照，数量与断开前一致、无重复
+    before = {x["id"] for x in (await snapshot_of(token_a))["comments"]}
     await a.disconnect()
+    await asyncio.sleep(0.3)
+    reconnected = await client(token_a)  # 模拟重连（重新建立连接）
+    reconnect_future: asyncio.Future = asyncio.Future()
+    reconnected.on("wall:state", lambda p: reconnect_future.done() or reconnect_future.set_result(p))
+    await reconnected.disconnect()
+    reconnected = socketio.AsyncClient()
+    reconnected.on("wall:state", lambda p: reconnect_future.done() or reconnect_future.set_result(p))
+    await reconnected.connect(URL, auth={"token": token_a}, transports=["websocket"])
+    after = await asyncio.wait_for(reconnect_future, timeout=5)
+    after_ids = [x["id"] for x in after["comments"]]
+    assert set(after_ids) == before, (before, set(after_ids))
+    assert len(after_ids) == len(set(after_ids)), "快照不应有重复贴纸"
+    print(f"[ok] 断线重连后快照 {len(after_ids)} 张，与断开前一致且无重复（SC-14-1）")
+
+    await reconnected.disconnect()
     await b.disconnect()
-    await c2.disconnect()
     print("\nALL E2E CHECKS PASSED")
 
 

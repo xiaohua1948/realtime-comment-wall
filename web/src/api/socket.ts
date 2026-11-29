@@ -11,8 +11,10 @@ export interface WallSocketHandlers {
   onMoving: (payload: { id: string; x: number; y: number }) => void
   onMoved: (payload: { id: string; x: number; y: number }) => void
   onLiked: (payload: { id: string; likeCount: number; likedByMe: boolean }) => void
+  onConnected: () => void
   onDisconnect: () => void
   onConnectError: (message: string) => void
+  onAuthExpired: () => void
 }
 
 /** 建立连接（携带 token 握手鉴权），注册所有服务端事件。 */
@@ -23,9 +25,15 @@ export function connectSocket(handlers: WallSocketHandlers): Socket {
   socket = io({
     auth: { token },
     transports: ['websocket', 'polling'],
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
   })
 
-  socket.on('connect', () => { /* connection ready */ })
+  // connect 在首次连接与每次重连成功后都会触发；
+  // 服务端在 connect 时自动下发 wall:state，因此重连会自动回填且整体替换（幂等）。
+  socket.on('connect', handlers.onConnected)
   socket.on('wall:state', handlers.onState)
   socket.on('presence:update', (p: { users: User[] }) => handlers.onPresence(p.users))
   socket.on('comment:created', handlers.onCreated)
@@ -35,6 +43,7 @@ export function connectSocket(handlers: WallSocketHandlers): Socket {
   socket.on('comment:liked', handlers.onLiked)
   socket.on('disconnect', handlers.onDisconnect)
   socket.on('connect_error', (err: Error) => handlers.onConnectError(err.message))
+  socket.on('auth:expired', handlers.onAuthExpired)
   return socket
 }
 

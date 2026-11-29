@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import AuthDialog from './components/AuthDialog.vue'
 import WallCanvas from './components/WallCanvas.vue'
 import Toolbar from './components/Toolbar.vue'
@@ -24,6 +24,14 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => wall.disconnect())
+
+// 运行期 token 失效：服务端推送 auth:expired 后跳回登录页（SC-03-3）
+watch(() => wall.authExpired, (expired) => {
+  if (!expired) return
+  ElMessage.warning('登录状态已失效，请重新登录')
+  wall.disconnect()
+  auth.logout()
+})
 
 async function handleLogout() {
   wall.disconnect()
@@ -51,7 +59,14 @@ async function handleLogout() {
       </div>
       <div class="board-summary">
         <span class="summary-title">共反馈 {{ wall.totalCount }} 条建议</span>
-        <span class="summary-time">{{ updatedLabel }} 更新</span>
+        <span class="summary-time">
+          <i
+            class="dot"
+            :class="wall.connectionStatus === 'online' ? 'dot-green' : (wall.connectionStatus === 'reconnecting' ? 'dot-amber' : 'dot-gray')"
+          />
+          {{ wall.connectionStatus === 'online' ? '实时同步中' : (wall.connectionStatus === 'reconnecting' ? '重连中…' : '连接已断开') }}
+          · {{ updatedLabel }} 更新
+        </span>
       </div>
       <div class="user-area">
         <span class="online-chip"><i class="dot dot-green" />{{ onlineCount }} 人在线</span>
@@ -202,8 +217,10 @@ async function handleLogout() {
   transform: translateX(-50%);
   z-index: 60;
 }
-.dot { width: 7px; height: 7px; border-radius: 50%; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; }
 .dot-green { background: var(--wall-positive); }
+.dot-amber { background: #e0a020; }
+.dot-gray { background: var(--wall-neutral); }
 @media (max-width: 720px) {
   .topbar { padding: 0 16px; }
   .user-meta, .online-chip { display: none; }
