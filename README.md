@@ -13,6 +13,7 @@
 - 后端：Python 3.13 + FastAPI + python-socketio（ASGI）+ Uvicorn
 - 持久化：SQLite + SQLAlchemy(async) + aiosqlite（WAL）
 - 校验：Pydantic
+- 账号认证：bcrypt 密码哈希 + session token（注册 / 登录 / 退出）
 - 情感分析：jieba 分词 + 领域词库（可扩展 SnowNLP / transformers）
 
 ## 部署
