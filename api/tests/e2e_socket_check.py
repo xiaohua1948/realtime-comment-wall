@@ -1,7 +1,6 @@
-"""端到端冒烟：真实 Socket.IO 双客户端验证阶段 2/3 事件同步与重连。
+"""端到端冒烟：真实 Socket.IO 双客户端验证阶段 2/3/4 事件同步、重连与智能整理。
 
 运行：PYTHONPATH=. python api/tests/e2e_socket_check.py（需后端已在 8000 启动）
-客户端需要 aiohttp（pip install aiohttp）。
 """
 
 import asyncio
@@ -57,10 +56,11 @@ async def main() -> None:
 
     a, b = await client(token_a), await client(token_b)
 
+    # 注册事件监听（必须在触发前完成）
     got_created_b = asyncio.Future()
-    got_created_a = asyncio.Future()
+    got_reorganized_b = asyncio.Future()
     b.on("comment:created", lambda c: got_created_b.done() or got_created_b.set_result(c))
-    a.on("comment:created", lambda c: got_created_a.done() or got_created_a.set_result(c))
+    b.on("wall:reorganized", lambda p: got_reorganized_b.done() or got_reorganized_b.set_result(p))
 
     print("[ok] 双客户端握手成功")
 
@@ -77,7 +77,7 @@ async def main() -> None:
     assert like_ack["ok"], like_ack
     print("[ok] B 点赞成功")
 
-    ack_b = await b.call("comment:create", {"content": "B 的卡片", "x": 100, "y": 100}, timeout=5)
+    ack_b = await b.call("comment:create", {"content": "B 的卡片，有点卡顿", "x": 100, "y": 100}, timeout=5)
     cid_b = ack_b["data"]["id"]
     bad = await a.call("comment:update", {"id": cid_b, "content": "篡改"}, timeout=5)
     assert not bad["ok"] and bad["error"] == "只能编辑自己的卡片", bad
@@ -93,11 +93,8 @@ async def main() -> None:
     before = {x["id"] for x in (await snapshot_of(token_a))["comments"]}
     await a.disconnect()
     await asyncio.sleep(0.3)
-    reconnected = await client(token_a)  # 模拟重连（重新建立连接）
-    reconnect_future: asyncio.Future = asyncio.Future()
-    reconnected.on("wall:state", lambda p: reconnect_future.done() or reconnect_future.set_result(p))
-    await reconnected.disconnect()
     reconnected = socketio.AsyncClient()
+    reconnect_future: asyncio.Future = asyncio.Future()
     reconnected.on("wall:state", lambda p: reconnect_future.done() or reconnect_future.set_result(p))
     await reconnected.connect(URL, auth={"token": token_a}, transports=["websocket"])
     after = await asyncio.wait_for(reconnect_future, timeout=5)
@@ -105,6 +102,21 @@ async def main() -> None:
     assert set(after_ids) == before, (before, set(after_ids))
     assert len(after_ids) == len(set(after_ids)), "快照不应有重复贴纸"
     print(f"[ok] 断线重连后快照 {len(after_ids)} 张，与断开前一致且无重复（SC-14-1）")
+
+    # SC-17-1：任意在线用户触发智能整理，服务端按情绪聚类并广播统一坐标
+    org_ack = await reconnected.call("organize:auto", timeout=5)
+    assert org_ack["ok"], org_ack
+    reorg = await asyncio.wait_for(got_reorganized_b, timeout=5)
+    moved = {m["id"]: (m["x"], m["y"]) for m in reorg["comments"]}
+    assert cid in moved and cid_b in moved, moved
+    # 正负情绪应被分到不同列（x 坐标不同）
+    assert moved[cid][0] != moved[cid_b][0], f"正负情绪应分列: {moved}"
+    print(f"[ok] 智能整理广播 {len(moved)} 张新坐标，正负情绪分列（SC-17-1 / SC-17-2）")
+
+    # 整理后仍可编辑拖动（SC-17-2）
+    drag_ack = await b.call("comment:move", {"id": cid_b, "x": 333, "y": 444}, timeout=5)
+    assert drag_ack["ok"], drag_ack
+    print("[ok] 整理后贴纸仍可拖动（SC-17-2）")
 
     await reconnected.disconnect()
     await b.disconnect()

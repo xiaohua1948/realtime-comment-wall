@@ -90,9 +90,10 @@ docker-compose.yml   应用 + PostgreSQL 编排
 
 ## 状态
 
-阶段 0（工程骨架）、阶段 1（账号体系）、阶段 2（画布与贴纸）、阶段 3（实时与在线）已完成并通过测试：前端 17 项、后端 38 项测试通过，`npm run build` 与 `docker compose config` 校验通过，Socket.IO 双客户端端到端冒烟通过（含断线重连）。测试结构为 `unit/` + `integration/`。持久化已迁移至 PostgreSQL 16（测试保留 SQLite 兼容层）。
+阶段 0（工程骨架）、阶段 1（账号体系）、阶段 2（画布与贴纸）、阶段 3（实时与在线）、阶段 4（拓展功能）已完成并通过测试：前端 23 项、后端 45 项测试通过，`npm run build` 与 `docker compose config` 校验通过，Socket.IO 双客户端端到端冒烟通过（含断线重连、智能整理正负分列）。测试结构为 `unit/` + `integration/`。持久化已迁移至 PostgreSQL 16（测试保留 SQLite 兼容层）。
 
 - 阶段 2：1920×1080 虚拟画布等比缩放、三模式工具栏（新增/拖动/点赞）、贴纸气泡编辑与字数校验、服务端权威校验（作者编辑/拖动、不可自赞）、拖动过程节流广播、点赞按接收者派生、全量快照 `wall:state` 与在线用户去重、客户端乐观更新与失败回滚。
 - 阶段 3：在线用户 presence 广播与多标签去重、断线自动重连（socket.io reconnection）+ 重连后全量快照幂等回填、顶部连接状态提示、运行期 token 失效巡检（每 10 秒）并推送 `auth:expired` 跳登录页。
+- 阶段 4：jieba + 情感词典（含否定/程度规则）自动着色（正绿/中灰/负红）、顶部情绪占比条 `MoodBar`（随评论实时更新）、按情绪聚类的智能整理（服务端 `organize.py` 计算三列网格坐标并持久化，`organize:auto` 触发 + `wall:reorganized` 广播，整理后仍可编辑拖动）。
 
 GUI 交互入口在登录后画布。

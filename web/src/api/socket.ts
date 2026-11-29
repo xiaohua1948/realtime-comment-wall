@@ -11,6 +11,7 @@ export interface WallSocketHandlers {
   onMoving: (payload: { id: string; x: number; y: number }) => void
   onMoved: (payload: { id: string; x: number; y: number }) => void
   onLiked: (payload: { id: string; likeCount: number; likedByMe: boolean }) => void
+  onReorganized: (payload: { comments: { id: string; x: number; y: number }[] }) => void
   onConnected: () => void
   onDisconnect: () => void
   onConnectError: (message: string) => void
@@ -41,6 +42,7 @@ export function connectSocket(handlers: WallSocketHandlers): Socket {
   socket.on('comment:moving', handlers.onMoving)
   socket.on('comment:moved', handlers.onMoved)
   socket.on('comment:liked', handlers.onLiked)
+  socket.on('wall:reorganized', handlers.onReorganized)
   socket.on('disconnect', handlers.onDisconnect)
   socket.on('connect_error', (err: Error) => handlers.onConnectError(err.message))
   socket.on('auth:expired', handlers.onAuthExpired)
@@ -82,4 +84,14 @@ export function movingComment(id: string, x: number, y: number): void {
 
 export function likeComment(id: string, liked: boolean) {
   return emitWithAck('comment:like', { id, liked })
+}
+
+export function organizeAuto() {
+  return new Promise<Ack>((resolve) => {
+    if (!socket?.connected) {
+      resolve({ ok: false, error: '连接不可用' })
+      return
+    }
+    socket.emit('organize:auto', (res: Ack) => resolve(res))
+  })
 }

@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from socketio.exceptions import ConnectionRefusedError
 from sqlalchemy import select
 
-from api import comments
+from api import comments, organize
 from api.auth import resolve_token
 from api.database import AsyncSessionLocal
 from api.models import Comment
@@ -228,3 +228,14 @@ async def comment_like(sid: str, payload: dict) -> dict:
             to=target_sid,
         )
     return _ok(result)
+
+
+@sio.on("organize:auto")
+async def organize_auto(sid: str) -> dict:
+    """智能整理：服务端按情绪聚类计算坐标并持久化，广播统一结果（SC-17-1）。"""
+    user = sid_to_user.get(sid)
+    if user is None:
+        return _fail("未登录")
+    moved = await organize.organize_all()
+    await sio.emit("wall:reorganized", {"comments": moved})
+    return _ok({"count": len(moved)})

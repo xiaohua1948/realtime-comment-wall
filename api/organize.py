@@ -1,0 +1,63 @@
+"""智能整理：按情绪分组计算统一网格布局（SC-17-1、SC-17-2）。
+
+服务端计算坐标并持久化，所有客户端通过 wall:reorganized 接收一致结果。
+布局：三列（正面/中性/负面），每列内垂直等距排列，整体在 1920x1080 内居中。
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+
+from api.database import AsyncSessionLocal
+from api.models import Comment
+
+VIRTUAL_WIDTH = 1920
+VIRTUAL_HEIGHT = 1080
+
+MOOD_ORDER = ("positive", "neutral", "negative")
+COLUMN_CENTERS = (VIRTUAL_WIDTH * 0.25, VIRTUAL_WIDTH * 0.5, VIRTUAL_WIDTH * 0.75)
+CARD_WIDTH = 220
+CARD_HEIGHT = 132
+GAP_Y = 24
+TOP_MARGIN = 140
+
+
+def compute_layout(items: list[dict]) -> dict[str, tuple[float, float]]:
+    """按情绪分组计算坐标。items 为 [{id, mood}]，返回 {id: (x, y)}。"""
+    groups: dict[str, list[str]] = {mood: [] for mood in MOOD_ORDER}
+    for item in items:
+        mood = item.get("mood")
+        if mood in groups:
+            groups[mood].append(item["id"])
+
+    result: dict[str, tuple[float, float]] = {}
+    for col_idx, mood in enumerate(MOOD_ORDER):
+        ids = groups[mood]
+        center_x = COLUMN_CENTERS[col_idx]
+        x = center_x - CARD_WIDTH / 2
+        # 垂直方向整体居中
+        block_height = len(ids) * CARD_HEIGHT + max(0, len(ids) - 1) * GAP_Y
+        start_y = max(TOP_MARGIN, (VIRTUAL_HEIGHT - block_height) / 2)
+        for row, cid in enumerate(ids):
+            y = start_y + row * (CARD_HEIGHT + GAP_Y)
+            result[cid] = (float(x), float(y))
+    return result
+
+
+async def organize_all() -> list[dict]:
+    """读取所有评论，计算布局并持久化坐标，返回更新后的 [{id,x,y}]。"""
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(Comment))
+        comments = result.scalars().all()
+        items = [{"id": c.id, "mood": c.mood} for c in comments]
+        layout = compute_layout(items)
+        for comment in comments:
+            if comment.id in layout:
+                x, y = layout[comment.id]
+                comment.x = x
+                comment.y = y
+        await db.commit()
+        return [
+            {"id": cid, "x": xy[0], "y": xy[1]}
+            for cid, xy in layout.items()
+        ]

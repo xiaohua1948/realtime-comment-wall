@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import AuthDialog from './components/AuthDialog.vue'
 import WallCanvas from './components/WallCanvas.vue'
 import Toolbar from './components/Toolbar.vue'
+import MoodBar from './components/MoodBar.vue'
 import { useAuthStore } from './stores/auth'
 import { useWallStore } from './stores/wall'
 
@@ -38,6 +39,13 @@ async function handleLogout() {
   await auth.logout()
   ElMessage.success('已退出登录')
 }
+
+// 智能整理：请求服务端按情绪聚类，结果通过 wall:reorganized 广播统一更新
+async function handleOrganize() {
+  const err = await wall.organize()
+  if (err) ElMessage.error(err)
+  else ElMessage.success('已按情绪智能整理画布')
+}
 </script>
 
 <template>
@@ -59,6 +67,7 @@ async function handleLogout() {
       </div>
       <div class="board-summary">
         <span class="summary-title">共反馈 {{ wall.totalCount }} 条建议</span>
+        <MoodBar :comments="wall.comments" />
         <span class="summary-time">
           <i
             class="dot"
@@ -98,7 +107,7 @@ async function handleLogout() {
       <section class="canvas-area">
         <WallCanvas />
         <div class="toolbar-dock">
-          <Toolbar :mode="wall.mode" @change="wall.setMode" />
+          <Toolbar :mode="wall.mode" :organizing="wall.organizing" @change="wall.setMode" @organize="handleOrganize" />
         </div>
       </section>
     </div>
@@ -153,7 +162,7 @@ async function handleLogout() {
   font-size: 11px;
   color: var(--wall-ink-soft);
 }
-.board-summary { text-align: center; }
+.board-summary { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .summary-title { display: block; font-size: 15px; font-weight: 500; }
 .summary-time { display: block; margin-top: 2px; font-size: 10px; color: var(--wall-ink-soft); }
 .online-chip {

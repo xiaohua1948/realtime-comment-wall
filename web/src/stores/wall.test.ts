@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   moveComment: vi.fn(),
   movingComment: vi.fn(),
   likeComment: vi.fn(),
+  organizeAuto: vi.fn(),
 }))
 
 vi.mock('../api/socket', () => api)
@@ -128,5 +129,44 @@ describe('wall store', () => {
     expect(store.connected).toBe(false)
     expect(store.reconnecting).toBe(false)
     expect(store.connectionStatus).toBe('offline')
+  })
+
+  it('wall:reorganized 按服务端权威坐标更新贴纸位置', () => {
+    const store = useWallStore()
+    const h: Record<string, (...args: any[]) => void> = {}
+    api.connectSocket.mockImplementation((handlers) => Object.assign(h, handlers))
+
+    store.connect()
+    store.comments.push(comment({ id: 'c1', x: 100, y: 200 }))
+    h.onReorganized({ comments: [{ id: 'c1', x: 500, y: 600 }] })
+
+    expect(store.comments[0].x).toBe(500)
+    expect(store.comments[0].y).toBe(600)
+  })
+
+  it('organize 成功后重置 organizing 状态，失败返回错误', async () => {
+    const store = useWallStore()
+    api.organizeAuto.mockResolvedValueOnce({ ok: true })
+    expect(await store.organize()).toBeNull()
+    expect(store.organizing).toBe(false)
+
+    api.organizeAuto.mockResolvedValueOnce({ ok: false, error: '整理失败' })
+    expect(await store.organize()).toBe('整理失败')
+    expect(store.organizing).toBe(false)
+  })
+
+  it('organize 进行中重复调用直接返回 null（防抖）', async () => {
+    const store = useWallStore()
+    let resolve!: (v: any) => void
+    api.organizeAuto.mockImplementation(() => new Promise((r) => { resolve = r }))
+
+    const first = store.organize()
+    expect(store.organizing).toBe(true)
+    expect(await store.organize()).toBeNull()
+    expect(api.organizeAuto).toHaveBeenCalledTimes(1)
+
+    resolve({ ok: true })
+    await first
+    expect(store.organizing).toBe(false)
   })
 })

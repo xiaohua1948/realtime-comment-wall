@@ -11,6 +11,7 @@ export const useWallStore = defineStore('wall', () => {
   const connected = ref(false)
   const reconnecting = ref(false)
   const authExpired = ref(false)
+  const organizing = ref(false)
   const lastUpdatedAt = ref(0)
 
   const myComments = computed(() => comments.value.filter((c) => c.authorId === viewerId.value))
@@ -55,6 +56,11 @@ export const useWallStore = defineStore('wall', () => {
           comment.likeCount = likeCount
           comment.likedByMe = likedByMe
         }
+      },
+      onReorganized: ({ comments: moved }) => {
+        // 服务端权威坐标，逐条更新（SC-17-1 双端一致）
+        for (const m of moved) setPosition(m.id, m.x, m.y)
+        lastUpdatedAt.value = Date.now()
       },
       // 首次连接与重连成功都会触发：重连时服务端自动下发 wall:state 全量快照，
       // onState 整体替换 comments，天然幂等，不产生重复数据（SC-14-1）。
@@ -165,10 +171,22 @@ export const useWallStore = defineStore('wall', () => {
     return null
   }
 
+  /** 智能整理：请求服务端按情绪聚类，广播统一坐标（SC-17-1）。 */
+  async function organize(): Promise<string | null> {
+    if (organizing.value) return null
+    organizing.value = true
+    try {
+      const res = await socketApi.organizeAuto()
+      return res.ok ? null : (res.error || '整理失败')
+    } finally {
+      organizing.value = false
+    }
+  }
+
   return {
     comments, onlineUsers, viewerId, mode, connected, reconnecting, authExpired,
-    lastUpdatedAt, connectionStatus, myComments, totalCount,
+    organizing, lastUpdatedAt, connectionStatus, myComments, totalCount,
     connect, disconnect, setMode,
-    addComment, editComment, moveComment, movingComment, toggleLike,
+    addComment, editComment, moveComment, movingComment, toggleLike, organize,
   }
 })
