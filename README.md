@@ -14,16 +14,20 @@
 
 - 前端：Vue 3 + TypeScript + Vite + Pinia + Element Plus，原生 Pointer Events 拖拽
 - 后端：Python 3.13 + FastAPI + python-socketio（ASGI）+ Uvicorn
-- 持久化：SQLite + SQLAlchemy(async) + aiosqlite（WAL）
+- 持久化：PostgreSQL 16 + SQLAlchemy(async) + asyncpg（生产）；测试环境回退 SQLite + aiosqlite
 - 校验：Pydantic
 - 账号认证：邮箱验证码注册 + bcrypt 密码哈希 + session token（登录 / 退出）
 - 情感分析：jieba 分词 + 领域词库（可扩展 SnowNLP / transformers）
 
-## 邮箱配置
+## 环境变量配置
 
-复制 `.env.example` 为 `.env` 并填写 QQ 邮箱 SMTP 授权码：
+复制 `.env.example` 为 `.env` 并填写：
 
 ```text
+# 数据库（生产 PostgreSQL；本地无 PG 可注释掉，默认回退 SQLite）
+DATABASE_URL=postgresql+asyncpg://wall:wallpass@localhost:5432/wall
+
+# 邮箱验证码 SMTP
 SMTP_HOST=smtp.qq.com
 SMTP_PORT=465
 SMTP_USER=你的邮箱@qq.com
@@ -46,7 +50,8 @@ pip install -r api/requirements.txt
 uvicorn api.main:application --host 0.0.0.0 --port 8000
 ```
 
-浏览器访问 `http://localhost:8000`。
+未配置 `DATABASE_URL` 时默认使用本地 `data/wall.db`（SQLite），浏览器访问 `http://localhost:8000`。
+若使用 PostgreSQL，先确保连接串可达，`init_db` 会按 `documents/spec/04-data-contract.sql` 自动建表。
 
 ### 方式二：Docker（推荐）
 
@@ -54,7 +59,7 @@ uvicorn api.main:application --host 0.0.0.0 --port 8000
 docker compose up --build
 ```
 
-容器启动后访问 `http://localhost:8000`，SQLite 数据保存在命名卷 `wall-data` 中。
+Compose 会同时启动 `postgres:16`（服务名 `db`）与应用容器，通过 `DATABASE_URL=postgresql+asyncpg://wall:wallpass@db:5432/wall` 连接；数据库数据在命名卷 `pg-data` 中。容器启动后访问 `http://localhost:8000`。
 
 ## 测试
 
@@ -67,17 +72,19 @@ pip install -r api/requirements-dev.txt
 pytest api/tests -q
 ```
 
+测试环境不依赖外部 PostgreSQL：未设置 `DATABASE_URL` 时自动使用 SQLite 兼容层。
+
 ## 目录结构
 
 ```text
 web/                 Vue 3 前端
 api/                 Python 后端
 documents/           需求与 spec 文档
-data/                运行时 SQLite 数据库（gitignore）
+data/                本地回退 SQLite 数据库（gitignore；生产用 PostgreSQL）
 Dockerfile           多阶段镜像构建
-docker-compose.yml   容器编排
+docker-compose.yml   应用 + PostgreSQL 编排
 ```
 
 ## 状态
 
-阶段 0（工程骨架）与阶段 1（账号体系）已完成并通过测试：前端 6 项、后端 13 项测试全部通过，`npm run build` 与 `docker compose config` 校验通过。测试结构为 `unit/` + `integration/`。
+阶段 0（工程骨架）与阶段 1（账号体系）已完成并通过测试：前端 8 项、后端 16 项测试全部通过，`npm run build` 与 `docker compose config` 校验通过。测试结构为 `unit/` + `integration/`。持久化已迁移至 PostgreSQL 16（测试保留 SQLite 兼容层）。

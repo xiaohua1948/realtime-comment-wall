@@ -1,8 +1,7 @@
--- 数据库结构契约（SQLite）
--- 数据库文件：data/wall.db，连接串：sqlite+aiosqlite:///./data/wall.db
--- 启动时执行 PRAGMA journal_mode = WAL;
-
-PRAGMA foreign_keys = ON;
+-- 数据库结构契约（PostgreSQL 16，兼容 SQLite 测试）
+-- 生产连接串：postgresql+asyncpg://wall:wallpass@localhost:5432/wall
+-- 测试连接串：sqlite+aiosqlite:///./data/test.db
+-- 方言相关设置（WAL / foreign_keys）由 api/database.py 按方言处理。
 
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,

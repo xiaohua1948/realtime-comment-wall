@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | T-00-1 | Vue 3 + Vite + TS 前端工程，`web/` 初始化 | — | `npm run dev` 可启动 |
 | T-00-2 | FastAPI + Uvicorn + python-socketio 后端工程，`api/` 初始化 | — | `uvicorn api.main:app` 可启动 |
-| T-00-3 | SQLite 建表与会话初始化，导入 `04-data-contract.sql` | — | 启动后四张表存在 |
+| T-00-3 | PostgreSQL 建表与会话初始化，导入 `04-data-contract.sql` | — | 启动后五张表存在 |
 | T-00-4 | Docker 多阶段构建与 compose 配置验证 | — | `docker compose up --build` 可访问首页 |
 
 ## 阶段 1：账号体系（P0）
