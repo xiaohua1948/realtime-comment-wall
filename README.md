@@ -15,13 +15,38 @@
 - 校验：Pydantic
 - 情感分析：jieba 分词 + 领域词库（可扩展 SnowNLP / transformers）
 
+## 部署
+
+### 方式一：本地直跑
+
+```bash
+# 前端构建（需 Node/npm）
+cd web && npm install && npm run build && cd ..
+
+# 后端（建议 Python 3.13 + 虚拟环境）
+pip install -r api/requirements.txt
+uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
+
+浏览器访问 `http://localhost:8000`。
+
+### 方式二：Docker（推荐）
+
+```bash
+docker compose up --build
+```
+
+容器启动后访问 `http://localhost:8000`，SQLite 数据保存在命名卷 `wall-data` 中。
+
 ## 目录结构
 
 ```text
-web/           Vue 3 前端
-api/           Python 后端
-documents/     需求与 spec 文档
-data/          运行时 SQLite 数据库（gitignore）
+web/                 Vue 3 前端
+api/                 Python 后端
+documents/           需求与 spec 文档
+data/                运行时 SQLite 数据库（gitignore）
+Dockerfile           多阶段镜像构建
+docker-compose.yml   容器编排
 ```
 
 ## 状态
