@@ -83,6 +83,22 @@ def test_duplicate_email_is_rejected() -> None:
         assert response.json()["detail"] == "邮箱已被占用"
 
 
+def test_duplicate_username_is_rejected() -> None:
+    with TestClient(app) as client, patch(
+        "api.auth.send_verification_email"
+    ), patch("api.auth.generate_code", return_value="123456"):
+        first_email = _email()
+        _register(client, first_email, username="unique_name")
+        client.post(
+            "/api/auth/register/verify", json={"email": first_email, "code": "123456"}
+        )
+
+        # 不同邮箱、相同用户名 -> 用户名占用
+        response = _register(client, _email(), username="unique_name")
+        assert response.status_code == 409
+        assert response.json()["detail"] == "用户名已被占用"
+
+
 def test_resend_cooldown() -> None:
     with TestClient(app) as client, patch(
         "api.auth.send_verification_email"

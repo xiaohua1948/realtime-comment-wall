@@ -36,6 +36,24 @@ def test_connect_accepts_valid_token() -> None:
     socket_app.sid_to_user.pop("sid-2", None)
 
 
+def test_presence_dedups_same_user_multiple_tabs() -> None:
+    """AC-02：同一用户多标签页登录，在线列表按用户去重为 1 人。"""
+    async def run() -> dict:
+        socket_app.sid_to_user.clear()
+        socket_app.sid_to_user["sid-tab1"] = {"id": "same-user", "nickname": "甲"}
+        socket_app.sid_to_user["sid-tab2"] = {"id": "same-user", "nickname": "甲"}
+        socket_app.sid_to_user["sid-other"] = {"id": "other-user", "nickname": "乙"}
+        with patch.object(socket_app.sio, "emit", AsyncMock()) as emit_mock:
+            await socket_app._broadcast_presence()
+        socket_app.sid_to_user.clear()
+        return emit_mock.call_args.args[1]
+
+    payload = asyncio.run(run())
+    users = payload["users"]
+    assert len(users) == 2  # same-user 只出现一次 + other-user
+    assert len({u["id"] for u in users}) == 2
+
+
 def test_disconnect_removes_sid() -> None:
     socket_app.sid_to_user["sid-3"] = {"id": "user-3"}
     asyncio.run(socket_app.disconnect("sid-3"))

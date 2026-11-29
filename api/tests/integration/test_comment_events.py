@@ -103,6 +103,23 @@ def test_move_clamps_and_persists() -> None:
     assert res["data"]["y"] == 0.0
 
 
+def test_move_rejects_non_author() -> None:
+    """AC-05：A 无法拖动 B 的贴纸（落库 comment:move 强制作者校验）。"""
+    owner, attacker = _create_user(), _create_user()
+    created = _run(comments.create_comment(owner, "别人的卡片", 10, 10))
+    socket_app.sid_to_user["sid-attacker"] = _user(attacker)
+
+    res = _run(socket_app.comment_move(
+        "sid-attacker", {"id": created["id"], "x": 500, "y": 500}
+    ))
+    assert res["ok"] is False
+    assert "只能编辑自己的卡片" in res["error"]
+
+    all_comments = _run(comments.get_all_comments(owner))
+    moved = next(c for c in all_comments if c["id"] == created["id"])
+    assert moved["x"] == 10 and moved["y"] == 10
+
+
 def test_like_toggle_and_self_like_rejected() -> None:
     author, liker = _create_user(), _create_user()
     created = _run(comments.create_comment(author, "请点赞", 10, 10))

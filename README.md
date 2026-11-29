@@ -90,10 +90,37 @@ docker-compose.yml   应用 + PostgreSQL 编排
 
 ## 状态
 
-阶段 0（工程骨架）、阶段 1（账号体系）、阶段 2（画布与贴纸）、阶段 3（实时与在线）、阶段 4（拓展功能）已完成并通过测试：前端 23 项、后端 45 项测试通过，`npm run build` 与 `docker compose config` 校验通过，Socket.IO 双客户端端到端冒烟通过（含断线重连、智能整理正负分列）。测试结构为 `unit/` + `integration/`。持久化已迁移至 PostgreSQL 16（测试保留 SQLite 兼容层）。
+阶段 0～5（工程骨架、账号体系、画布贴纸、实时在线、拓展功能、收尾验收）全部完成并通过测试：前端 23 项、后端 48 项测试通过，`npm run build` 与 `docker compose config` 校验通过，Socket.IO 双客户端端到端冒烟通过（含断线重连、智能整理正负分列），SRS 第 6 章 AC-01～AC-12 逐条走查通过。测试结构为 `unit/` + `integration/`。持久化已迁移至 PostgreSQL 16（测试保留 SQLite 兼容层）。
 
 - 阶段 2：1920×1080 虚拟画布等比缩放、三模式工具栏（新增/拖动/点赞）、贴纸气泡编辑与字数校验、服务端权威校验（作者编辑/拖动、不可自赞）、拖动过程节流广播、点赞按接收者派生、全量快照 `wall:state` 与在线用户去重、客户端乐观更新与失败回滚。
 - 阶段 3：在线用户 presence 广播与多标签去重、断线自动重连（socket.io reconnection）+ 重连后全量快照幂等回填、顶部连接状态提示、运行期 token 失效巡检（每 10 秒）并推送 `auth:expired` 跳登录页。
 - 阶段 4：jieba + 情感词典（含否定/程度规则）自动着色（正绿/中灰/负红）、顶部情绪占比条 `MoodBar`（随评论实时更新）、按情绪聚类的智能整理（服务端 `organize.py` 计算三列网格坐标并持久化，`organize:auto` 触发 + `wall:reorganized` 广播，整理后仍可编辑拖动）。
 
 GUI 交互入口在登录后画布。
+
+## 验收走查（SRS 第 6 章 AC-01～AC-12）
+
+| 编号 | 验收项 | 证据 |
+| --- | --- | --- |
+| AC-01 | 注册登录 | `test_auth_api.py`：注册全流程、重复用户名/邮箱 409、错误验证码/密码拒绝、重发冷却；`test_auth_helpers.py`：bcrypt 加盐校验；前端 `auth.test.ts`：token 恢复免登录与退出 |
+| AC-02 | 在线列表 | `test_socket_auth.py::test_presence_dedups_same_user_multiple_tabs` 多标签去重；`test_socket_auth.py` connect/disconnect 上下线；`wall.test.ts` presence 更新 |
+| AC-03 | 新增贴纸 | `test_comment_events.py::test_create_broadcasts_and_returns_ok` + e2e：A 发布 B 实时收到、坐标一致 |
+| AC-04 | 编辑权限 | `test_comment_events.py::test_update_rejects_non_author` + e2e：编辑自己同步、编辑他人被拒 |
+| AC-05 | 拖动 | `test_move_clamps_and_persists`、`test_move_rejects_non_author` + e2e：作者可拖动且钳制坐标、他人拖动被拒 |
+| AC-06 | 点赞 | `test_like_toggle_and_self_like_rejected` + e2e：按接收者派生 `likedByMe`、计数一致、取消点赞、不可自赞 |
+| AC-07 | 持久化 | `test_wall_state_is_per_viewer`、`test_database.py` + e2e：刷新/重连后由 `wall:state` 快照完整恢复贴纸、位置、点赞数 |
+| AC-08 | 模式 | `wall.test.ts::setMode` + `Toolbar.vue` 三模式互斥高亮与点击行为 |
+| AC-09 | 情绪着色 | `test_sentiment.py`（三类句子/否定/程度）+ `StickyCard.vue` 正绿/中灰/负红 |
+| AC-10 | 情绪概览 | `mood.test.ts` 占比计算 + `MoodBar.vue` 随评论实时更新 |
+| AC-11 | 智能整理 | `test_organize.py` + e2e：多客户端收到相同 `wall:reorganized` 坐标，正负情绪分列，整理后仍可拖动 |
+| AC-12 | 部署 | 本地直跑 + `docker compose config` 校验通过（受环境镜像拉取限制未做真实 `up`），本文档含完整启动命令 |
+
+## 界面与截图说明
+
+界面按 `documents/00-原始需求-鹰眼智能2027校园招聘代码考核题目.pdf` 与 Figma 原型 `Figma-Prototype-Real-time-Comment-Wall_Falconix_Campus2026.fig` 还原：
+
+- **核心界面**：顶部品牌与「共反馈 N 条建议」统计、左侧在线成员头像栏、中部 1920×1080 等比缩放画布、底部三模式工具栏（新增/点赞/拖动）。
+- **扩展界面**：统计区新增情绪占比条（正/中/负三色百分比），工具栏新增「智能整理」按钮；贴纸按情绪着色（胶带风格卡片 + 头像 + 点赞）。
+- 登录后进入画布；点击画布任意处新增贴纸，三模式互斥切换；注册需邮箱验证码（开发环境可 patch `send_verification_email`/`generate_code`，见测试）。
+
+> 参考截图与原型位于题目素材目录 `F:\Desktop\鹰眼智能2027校园招聘代码考核题目：实时评论墙\`，版权归鹰眼智能所有，未纳入本仓库。
