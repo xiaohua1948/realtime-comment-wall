@@ -2,7 +2,8 @@
 
 实时评论墙工程代码目录。
 
-需求与技术方案见上级目录：`../documents/01-需求与技术方案.md`；原始考核说明见 `../documents/00-原始需求-鹰眼智能2027校园招聘代码考核题目.pdf`。
+需求与技术方案：`C:\Users\xiaohua\WorkBuddy\实时评论墙\documents\01-需求与技术方案.md`
+原始考核说明：`C:\Users\xiaohua\WorkBuddy\实时评论墙\documents\00-原始需求-鹰眼智能2027校园招聘代码考核题目.pdf`
 
 ## 技术栈（计划）
 
