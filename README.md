@@ -29,7 +29,7 @@ cd web && npm install && npm run build && cd ..
 
 # 后端（建议 Python 3.13 + 虚拟环境）
 pip install -r api/requirements.txt
-uvicorn api.main:app --host 0.0.0.0 --port 8000
+uvicorn api.main:application --host 0.0.0.0 --port 8000
 ```
 
 浏览器访问 `http://localhost:8000`。
@@ -41,6 +41,17 @@ docker compose up --build
 ```
 
 容器启动后访问 `http://localhost:8000`，SQLite 数据保存在命名卷 `wall-data` 中。
+
+## 测试
+
+```bash
+# 前端
+cd web && npm test && npm run build && cd ..
+
+# 后端
+pip install -r api/requirements-dev.txt
+pytest api/tests -q
+```
 
 ## 目录结构
 
@@ -55,4 +66,4 @@ docker-compose.yml   容器编排
 
 ## 状态
 
-工程骨架待搭建，核心功能待实现。
+阶段 0（工程骨架）已完成并通过测试：前端 3 项、后端 3 项测试全部通过，`npm run build` 与 `docker compose config` 校验通过。
