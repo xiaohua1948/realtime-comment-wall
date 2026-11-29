@@ -12,7 +12,7 @@
 
 ## 技术栈
 
-- 前端：Vue 3 + TypeScript + Vite + Pinia，原生 Pointer Events 拖拽
+- 前端：Vue 3 + TypeScript + Vite + Pinia + Element Plus，原生 Pointer Events 拖拽
 - 后端：Python 3.13 + FastAPI + python-socketio（ASGI）+ Uvicorn
 - 持久化：SQLite + SQLAlchemy(async) + aiosqlite（WAL）
 - 校验：Pydantic
