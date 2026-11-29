@@ -28,3 +28,11 @@ async def init_db() -> None:
     async with engine.begin() as conn:
         for statement in _read_statements():
             await conn.execute(text(statement))
+
+        # 轻量迁移：旧数据库 users 表没有 email 字段
+        columns = await conn.execute(text("PRAGMA table_info(users)"))
+        column_names = {row[1] for row in columns}
+        if "email" not in column_names:
+            await conn.execute(
+                text("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+            )

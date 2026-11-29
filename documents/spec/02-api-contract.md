@@ -13,11 +13,21 @@ Base URL：生产与 Docker 部署下为 `http://<host>:8000`。所有请求/响
 
 ```json
 // Request
-{ "username": "alice", "password": "secret123", "nickname": "爱丽丝" }
-// 201 Response
-{ "user": { "id": "...", "username": "alice", "nickname": "爱丽丝", "color": "#7F77DD" }, "token": "xxx" }
+{ "username": "alice", "email": "alice@example.com", "password": "secret123", "nickname": "爱丽丝" }
+// 202 Response
+{ "detail": "验证码已发送到邮箱，请查收" }
 ```
-约束：`username` 3–20 字符，`password` ≥ 6 字符，`nickname` 可省略则等于 username；用户名唯一。
+约束：`username` 3–20 字符，`email` 需符合邮箱格式且未被占用，`password` ≥ 6 字符，`nickname` 可省略则等于 username；用户名与邮箱唯一。同一邮箱 60 秒内只能发送一次验证码。
+
+## POST /api/auth/register/verify
+
+```json
+// Request
+{ "email": "alice@example.com", "code": "123456" }
+// 201 Response
+{ "user": { "id": "...", "username": "alice", "email": "alice@example.com", "nickname": "爱丽丝", "color": "#7F77DD" }, "token": "xxx" }
+```
+验证码 6 位数字，5 分钟有效，最多尝试 5 次；验证通过后创建用户并签发 token。
 
 ## POST /api/auth/login
 

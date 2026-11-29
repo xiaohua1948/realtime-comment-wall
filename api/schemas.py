@@ -1,12 +1,18 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class RegisterIn(BaseModel):
     username: str = Field(min_length=3, max_length=20)
+    email: EmailStr
     password: str = Field(min_length=6, max_length=128)
     nickname: str | None = Field(default=None, max_length=32)
+
+
+class RegisterVerifyIn(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
 class LoginIn(BaseModel):
@@ -24,6 +30,7 @@ class UserOut(BaseModel):
 
     id: str
     username: str
+    email: str
     nickname: str
     color: str
 

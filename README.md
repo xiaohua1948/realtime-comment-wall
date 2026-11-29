@@ -16,8 +16,22 @@
 - 后端：Python 3.13 + FastAPI + python-socketio（ASGI）+ Uvicorn
 - 持久化：SQLite + SQLAlchemy(async) + aiosqlite（WAL）
 - 校验：Pydantic
-- 账号认证：bcrypt 密码哈希 + session token（注册 / 登录 / 退出）
+- 账号认证：邮箱验证码注册 + bcrypt 密码哈希 + session token（登录 / 退出）
 - 情感分析：jieba 分词 + 领域词库（可扩展 SnowNLP / transformers）
+
+## 邮箱配置
+
+复制 `.env.example` 为 `.env` 并填写 QQ 邮箱 SMTP 授权码：
+
+```text
+SMTP_HOST=smtp.qq.com
+SMTP_PORT=465
+SMTP_USER=你的邮箱@qq.com
+SMTP_PASSWORD=SMTP授权码
+SMTP_FROM_NAME=鹰眼智能评论墙
+```
+
+`.env` 已被 git 忽略，不会提交到仓库。注册时系统发送 6 位验证码，5 分钟有效，60 秒内不可重复发送。
 
 ## 部署
 

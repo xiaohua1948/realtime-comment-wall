@@ -32,10 +32,27 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return (await response.json()) as T
 }
 
-export function register(username: string, password: string, nickname?: string) {
-  return request<AuthResult>('/api/auth/register', {
+export function register(
+  username: string,
+  email: string,
+  password: string,
+  nickname?: string,
+) {
+  return request<{ detail: string }>('/api/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ username, password, nickname: nickname || undefined }),
+    body: JSON.stringify({
+      username,
+      email,
+      password,
+      nickname: nickname || undefined,
+    }),
+  })
+}
+
+export function verifyRegister(email: string, code: string) {
+  return request<AuthResult>('/api/auth/register/verify', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
   })
 }
 

@@ -6,25 +6,45 @@ import { useAuthStore } from '../stores/auth'
 const auth = useAuthStore()
 
 const tab = ref<'login' | 'register'>('login')
+const step = ref<'form' | 'verify'>('form')
 const username = ref('')
+const email = ref('')
 const password = ref('')
 const nickname = ref('')
+const code = ref('')
 
 function switchTab(next: 'login' | 'register') {
   tab.value = next
+  step.value = 'form'
   auth.error = ''
 }
 
-async function submit() {
-  const ok =
-    tab.value === 'login'
-      ? await auth.login(username.value, password.value)
-      : await auth.register(username.value, password.value, nickname.value)
+async function submitForm() {
+  if (tab.value === 'login') {
+    const ok = await auth.login(username.value, password.value)
+    if (ok) {
+      ElMessage.success('登录成功，欢迎回来')
+    } else {
+      ElMessage.error(auth.error || '登录失败')
+    }
+    return
+  }
 
+  const ok = await auth.register(username.value, email.value, password.value, nickname.value)
   if (ok) {
-    ElMessage.success(tab.value === 'login' ? '登录成功，欢迎回来' : '注册成功，已自动登录')
+    step.value = 'verify'
+    ElMessage.success('验证码已发送到邮箱，请查收')
   } else {
-    ElMessage.error(auth.error || '操作失败，请稍后重试')
+    ElMessage.error(auth.error || '验证码发送失败')
+  }
+}
+
+async function submitVerify() {
+  const ok = await auth.verifyRegister(email.value, code.value)
+  if (ok) {
+    ElMessage.success('注册成功，已自动登录')
+  } else {
+    ElMessage.error(auth.error || '验证失败，请检查验证码')
   }
 }
 </script>
@@ -43,7 +63,7 @@ async function submit() {
         <ul class="feature-list">
           <li><span class="dot dot-blue" />实时同步的画布状态</li>
           <li><span class="dot dot-green" />情绪可见的评论贴纸</li>
-          <li><span class="dot dot-amber" />随时随地的团队表达</li>
+          <li><span class="dot dot-amber" />邮箱验证保障身份</li>
         </ul>
       </div>
       <p class="brand-footer">Falconix Campus 2026 · 内部协作空间</p>
@@ -51,49 +71,80 @@ async function submit() {
 
     <section class="auth-panel">
       <div class="auth-card">
-        <header class="card-header">
-          <h2>{{ tab === 'login' ? '欢迎回来' : '创建账号' }}</h2>
-          <p>{{ tab === 'login' ? '登录后即可参与讨论' : '加入评论墙，开始表达' }}</p>
-        </header>
+        <template v-if="step === 'form'">
+          <header class="card-header">
+            <h2>{{ tab === 'login' ? '欢迎回来' : '创建账号' }}</h2>
+            <p>{{ tab === 'login' ? '登录后即可参与讨论' : '邮箱验证后即可加入' }}</p>
+          </header>
 
-        <div class="segmented">
-          <button :class="{ active: tab === 'login' }" @click="switchTab('login')">登录</button>
-          <button :class="{ active: tab === 'register' }" @click="switchTab('register')">注册</button>
-        </div>
+          <div class="segmented">
+            <button :class="{ active: tab === 'login' }" @click="switchTab('login')">登录</button>
+            <button :class="{ active: tab === 'register' }" @click="switchTab('register')">注册</button>
+          </div>
 
-        <form @submit.prevent="submit">
-          <label class="field">
-            <span>用户名</span>
-            <el-input v-model="username" size="large" placeholder="请输入用户名" autocomplete="username" />
-          </label>
-          <label v-if="tab === 'register'" class="field">
-            <span>昵称 <em>可选</em></span>
-            <el-input v-model="nickname" size="large" maxlength="32" placeholder="默认与用户名相同" />
-          </label>
-          <label class="field">
-            <span>密码</span>
-            <el-input
-              v-model="password"
-              size="large"
-              type="password"
-              show-password
-              placeholder="至少 6 位"
-              autocomplete="current-password"
-              @keyup.enter="submit"
-            />
-          </label>
+          <form @submit.prevent="submitForm">
+            <label class="field">
+              <span>用户名</span>
+              <el-input v-model="username" size="large" placeholder="请输入用户名" autocomplete="username" />
+            </label>
+            <label v-if="tab === 'register'" class="field">
+              <span>邮箱</span>
+              <el-input v-model="email" size="large" placeholder="用于接收验证码" autocomplete="email" />
+            </label>
+            <label v-if="tab === 'register'" class="field">
+              <span>昵称 <em>可选</em></span>
+              <el-input v-model="nickname" size="large" maxlength="32" placeholder="默认与用户名相同" />
+            </label>
+            <label class="field">
+              <span>密码</span>
+              <el-input
+                v-model="password"
+                size="large"
+                type="password"
+                show-password
+                placeholder="至少 6 位"
+                :autocomplete="tab === 'login' ? 'current-password' : 'new-password'"
+              />
+            </label>
 
-          <el-button class="submit" type="primary" size="large" native-type="submit" :loading="false">
-            {{ tab === 'login' ? '登录' : '注册并登录' }}
-          </el-button>
-        </form>
+            <el-button class="submit" type="primary" size="large" native-type="submit">
+              {{ tab === 'login' ? '登录' : '获取验证码' }}
+            </el-button>
+          </form>
 
-        <p class="switch-hint">
-          {{ tab === 'login' ? '还没有账号？' : '已有账号？' }}
-          <button type="button" @click="switchTab(tab === 'login' ? 'register' : 'login')">
-            {{ tab === 'login' ? '立即注册' : '返回登录' }}
-          </button>
-        </p>
+          <p class="switch-hint">
+            {{ tab === 'login' ? '还没有账号？' : '已有账号？' }}
+            <button type="button" @click="switchTab(tab === 'login' ? 'register' : 'login')">
+              {{ tab === 'login' ? '立即注册' : '返回登录' }}
+            </button>
+          </p>
+        </template>
+
+        <template v-else>
+          <header class="card-header">
+            <h2>验证邮箱</h2>
+            <p>验证码已发送至 <strong>{{ email }}</strong></p>
+          </header>
+
+          <form @submit.prevent="submitVerify">
+            <label class="field">
+              <span>6 位验证码</span>
+              <el-input
+                v-model="code"
+                size="large"
+                maxlength="6"
+                placeholder="请输入邮箱收到的验证码"
+                inputmode="numeric"
+              />
+            </label>
+            <el-button class="submit" type="primary" size="large" native-type="submit">
+              验证并登录
+            </el-button>
+          </form>
+          <p class="switch-hint">
+            <button type="button" @click="switchTab('register')">返回重新填写</button>
+          </p>
+        </template>
       </div>
     </section>
   </div>
@@ -220,6 +271,9 @@ async function submit() {
   margin: 0 0 28px;
   font-size: 13px;
   color: var(--wall-ink-soft);
+}
+.card-header strong {
+  color: var(--wall-brand);
 }
 .segmented {
   display: flex;

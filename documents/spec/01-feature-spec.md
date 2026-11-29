@@ -5,30 +5,48 @@
 
 ---
 
-## FR-01 用户注册（P0）
+## FR-01 邮箱验证注册（P0）
 
-### SC-01-1 注册成功并自动登录
+### SC-01-1 发送验证码
 ```gherkin
-Given 我是未登录游客，且用户名 "alice" 未被占用
-When 我提交注册 { username: "alice", password: "secret123" }
+Given 我是未登录游客，用户名与邮箱均未被占用
+When 我提交注册 { username, email, password }
+Then 系统生成 6 位验证码，哈希后存入 email_codes 表，5 分钟有效
+And 通过 SMTP 发送验证码到该邮箱
+And 返回 202，提示"验证码已发送到邮箱"
+And 暂不创建用户
+```
+
+### SC-01-2 验证码正确则注册成功
+```gherkin
+Given 我已收到验证码
+When 我提交 { email, code } 且验证码正确且未过期
 Then 系统创建用户，密码以 bcrypt 哈希存储，不出现明文
 And 系统签发 token 并自动登录
-And 我进入画布页面
+And 我进入工作台页面
 ```
 
-### SC-01-2 重复用户名被拒绝
+### SC-01-3 验证码错误或过期
 ```gherkin
-Given 用户名 "alice" 已存在
-When 我提交注册 username="alice"
-Then 返回 409 错误，提示"用户名已被占用"
-And 不创建新用户
+Given 我已请求验证码
+When 我提交错误验证码，或验证码已过期，或尝试次数超过 5 次
+Then 返回 400 错误，不创建用户，不签发 token
 ```
 
-### SC-01-3 非法输入被拒绝
+### SC-01-4 重复用户名或邮箱被拒绝
+```gherkin
+Given 用户名 "alice" 或邮箱 "alice@example.com" 已被占用
+When 我再次提交注册
+Then 返回 409 错误，提示具体冲突字段
+```
+
+### SC-01-5 非法输入与频率限制
 ```gherkin
 Given 我提交注册
-When 用户名长度 < 3 或密码长度 < 6
-Then 返回 400 错误，提示具体字段问题
+When 用户名长度 < 3、密码长度 < 6、邮箱格式非法
+Then 返回 422 错误，提示具体字段问题
+When 同一邮箱 60 秒内重复请求验证码
+Then 返回 429 错误，提示稍后再试
 ```
 
 ---

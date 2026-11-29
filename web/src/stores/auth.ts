@@ -16,12 +16,28 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = ''
   }
 
-  async function register(username: string, password: string, nickname?: string) {
+  async function register(
+    username: string,
+    email: string,
+    password: string,
+    nickname?: string,
+  ) {
     try {
-      restore(await authApi.register(username, password, nickname))
+      await authApi.register(username, email, password, nickname)
+      error.value = ''
       return true
     } catch (e) {
-      error.value = e instanceof Error ? e.message : '注册失败'
+      error.value = e instanceof Error ? e.message : '验证码发送失败'
+      return false
+    }
+  }
+
+  async function verifyRegister(email: string, code: string) {
+    try {
+      restore(await authApi.verifyRegister(email, code))
+      return true
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : '验证失败'
       return false
     }
   }
@@ -60,5 +76,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, ready, error, register, login, logout, check }
+  return { user, ready, error, register, verifyRegister, login, logout, check }
 })

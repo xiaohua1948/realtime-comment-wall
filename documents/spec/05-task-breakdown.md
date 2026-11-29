@@ -15,10 +15,11 @@
 
 | 任务 | 内容 | 覆盖场景 | 完成标准 |
 | --- | --- | --- | --- |
-| T-01-1 | 实现 `POST /api/auth/register`，bcrypt 哈希 | SC-01-1、SC-01-2、SC-01-3 | 接口测试通过 |
-| T-01-2 | 实现 `POST /api/auth/login` 与 token 签发 | SC-02-1、SC-02-2 | 接口测试通过 |
-| T-01-3 | 实现 `logout` 与 `me`，socket 握手鉴权 | SC-03-1、SC-03-2、SC-03-3 | 刷新免登录、退出失效 |
-| T-01-4 | 前端 `AuthDialog.vue` 注册/登录双标签 | SC-01-1、SC-02-1 | 可完成注册登录流程 |
+| T-01-1 | 实现 `POST /api/auth/register` 发送验证码，SMTP 配置与频率限制 | SC-01-1、SC-01-5 | 接口测试通过，验证码入库 |
+| T-01-2 | 实现 `POST /api/auth/register/verify`，bcrypt 哈希与 token 签发 | SC-01-2、SC-01-3、SC-01-4 | 接口测试通过 |
+| T-01-3 | 实现 `POST /api/auth/login` 与 token 签发 | SC-02-1、SC-02-2 | 接口测试通过 |
+| T-01-4 | 实现 `logout` 与 `me`，socket 握手鉴权 | SC-03-1、SC-03-2、SC-03-3 | 刷新免登录、退出失效 |
+| T-01-5 | 前端 `AuthDialog.vue` 邮箱注册 + 验证码步骤 | SC-01-1、SC-01-2、SC-02-1 | 可完成邮箱验证注册流程 |
 
 ## 阶段 2：画布与贴纸（P0）
 

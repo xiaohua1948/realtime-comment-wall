@@ -7,10 +7,22 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
   username      TEXT NOT NULL UNIQUE,
+  email         TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
   nickname      TEXT NOT NULL,
   color         TEXT NOT NULL,
   created_at    INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS email_codes (
+  email         TEXT PRIMARY KEY,
+  username      TEXT NOT NULL,
+  nickname      TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  code_hash     TEXT NOT NULL,
+  expires_at    INTEGER NOT NULL,
+  attempts      INTEGER NOT NULL DEFAULT 0,
+  sent_at       INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

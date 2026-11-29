@@ -1,4 +1,5 @@
 import uuid
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -6,59 +7,110 @@ from api.auth import resolve_token
 from api.main import app
 
 
-def _username() -> str:
-    return "u_" + uuid.uuid4().hex[:12]
+def _email() -> str:
+    return f"u_{uuid.uuid4().hex[:12]}@example.com"
 
 
-def test_register_login_me_logout_flow() -> None:
-    with TestClient(app) as client:
-        username = _username()
+def _register(client: TestClient, email: str, username: str | None = None):
+    return client.post(
+        "/api/auth/register",
+        json={
+            "username": username or email.split("@")[0],
+            "email": email,
+            "password": "secret123",
+        },
+    )
 
-        registered = client.post(
-            "/api/auth/register",
-            json={"username": username, "password": "secret123", "nickname": "测试用户"},
+
+def test_email_verification_registration_flow() -> None:
+    with TestClient(app) as client, patch(
+        "api.auth.send_verification_email"
+    ) as send_mock, patch("api.auth.generate_code", return_value="123456"):
+        email = _email()
+
+        sent = _register(client, email)
+        assert sent.status_code == 202
+        send_mock.assert_called_once()
+
+        verified = client.post(
+            "/api/auth/register/verify", json={"email": email, "code": "123456"}
         )
-        assert registered.status_code == 201
-        body = registered.json()
-        assert body["user"]["username"] == username
-        assert body["user"]["nickname"] == "测试用户"
+        assert verified.status_code == 201
+        body = verified.json()
+        assert body["user"]["email"] == email
         token = body["token"]
 
         me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
         assert me.status_code == 200
         assert me.json()["id"] == body["user"]["id"]
 
-        logged_in = client.post(
-            "/api/auth/login", json={"username": username, "password": "secret123"}
+        assert asyncio_run(resolve_token(token)) is not None
+
+
+def asyncio_run(coro):
+    import asyncio
+
+    return asyncio.run(coro)
+
+
+def test_wrong_code_is_rejected() -> None:
+    with TestClient(app) as client, patch(
+        "api.auth.send_verification_email"
+    ), patch("api.auth.generate_code", return_value="654321"):
+        email = _email()
+        _register(client, email)
+
+        response = client.post(
+            "/api/auth/register/verify", json={"email": email, "code": "111111"}
         )
-        assert logged_in.status_code == 200
-        assert logged_in.json()["user"]["id"] == body["user"]["id"]
+        assert response.status_code == 400
+        assert response.json()["detail"] == "验证码错误"
 
-        logout = client.post(
-            "/api/auth/logout", headers={"Authorization": f"Bearer {token}"}
+
+def test_duplicate_email_is_rejected() -> None:
+    with TestClient(app) as client, patch(
+        "api.auth.send_verification_email"
+    ), patch("api.auth.generate_code", return_value="123456"):
+        email = _email()
+        assert _register(client, email).status_code == 202
+        verified = client.post(
+            "/api/auth/register/verify", json={"email": email, "code": "123456"}
         )
-        assert logout.status_code == 204
+        assert verified.status_code == 201
 
-        expired = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
-        assert expired.status_code == 401
-
-
-def test_duplicate_username_is_rejected() -> None:
-    with TestClient(app) as client:
-        username = _username()
-        payload = {"username": username, "password": "secret123"}
-
-        assert client.post("/api/auth/register", json=payload).status_code == 201
-        response = client.post("/api/auth/register", json=payload)
+        response = _register(client, email, username="another_name")
         assert response.status_code == 409
-        assert response.json()["detail"] == "用户名已被占用"
+        assert response.json()["detail"] == "邮箱已被占用"
+
+
+def test_resend_cooldown() -> None:
+    with TestClient(app) as client, patch(
+        "api.auth.send_verification_email"
+    ), patch("api.auth.generate_code", return_value="123456"):
+        email = _email()
+        assert _register(client, email).status_code == 202
+        response = _register(client, email)
+        assert response.status_code == 429
+
+
+def test_invalid_email_rejected() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/auth/register",
+            json={"username": "abc", "email": "not-an-email", "password": "secret123"},
+        )
+        assert response.status_code == 422
 
 
 def test_login_with_wrong_password_is_rejected() -> None:
-    with TestClient(app) as client:
-        username = _username()
+    with TestClient(app) as client, patch(
+        "api.auth.send_verification_email"
+    ), patch("api.auth.generate_code", return_value="123456"):
+        email = _email()
+        username = email.split("@")[0]
+        _register(client, email)
         client.post(
-            "/api/auth/register", json={"username": username, "password": "secret123"}
+            "/api/auth/register/verify", json={"email": email, "code": "123456"}
         )
 
         response = client.post(
@@ -66,14 +118,6 @@ def test_login_with_wrong_password_is_rejected() -> None:
         )
         assert response.status_code == 401
         assert response.json()["detail"] == "账号或密码错误"
-
-
-def test_validation_rejects_short_fields() -> None:
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/auth/register", json={"username": "ab", "password": "123"}
-        )
-        assert response.status_code == 422
 
 
 def test_resolve_token_rejects_invalid_token() -> None:

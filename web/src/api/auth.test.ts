@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { login, me } from './auth'
+import { login, me, register, verifyRegister } from './auth'
 
 const tokens = new Map<string, string>()
 
@@ -53,6 +53,56 @@ describe('auth api', () => {
 
     const [, options] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect((options.headers as Record<string, string>).Authorization).toBe('Bearer token-2')
+  })
+
+  it('posts email registration and returns pending detail', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: '验证码已发送到邮箱，请查收' }), {
+        status: 202,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await register('alice', 'alice@example.com', 'secret123')
+
+    expect(result.detail).toContain('验证码')
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/auth/register')
+    expect(JSON.parse(options.body as string)).toEqual({
+      username: 'alice',
+      email: 'alice@example.com',
+      password: 'secret123',
+    })
+  })
+
+  it('verifies code and returns auth result', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          user: {
+            id: 'u1',
+            username: 'alice',
+            email: 'alice@example.com',
+            nickname: 'Alice',
+            color: '#fff',
+          },
+          token: 'token-3',
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await verifyRegister('alice@example.com', '123456')
+
+    expect(result.token).toBe('token-3')
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/auth/register/verify')
+    expect(JSON.parse(options.body as string)).toEqual({
+      email: 'alice@example.com',
+      code: '123456',
+    })
   })
 
   it('throws error detail from response', async () => {
