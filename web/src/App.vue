@@ -18,7 +18,7 @@ const onlineCount = computed(() => wall.onlineUsers.length)
 const updatedLabel = computed(() => {
   const d = new Date(wall.lastUpdatedAt || Date.now())
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 })
 
 onMounted(() => {
@@ -48,6 +48,7 @@ watch(() => wall.authExpired, (expired) => {
 })
 
 async function handleLogout() {
+  profileOpen.value = false
   wall.disconnect()
   await auth.logout()
   ElMessage.success('已退出登录')
@@ -63,69 +64,60 @@ async function handleOrganize() {
 
 <template>
   <div v-if="!auth.ready" class="boot-screen">
-    <span class="wall-brand-mark">E</span>
+    <span class="dock-logo">✦</span>
     <p>正在检查登录状态…</p>
   </div>
 
   <AuthDialog v-else-if="!auth.user" />
 
   <div v-else class="workspace">
-    <header class="topbar">
-      <div class="brand">
-        <span class="wall-brand-mark">E</span>
-        <div>
-          <strong>实时评论墙</strong>
-          <small>EagleEye feedback wall</small>
-        </div>
-      </div>
-      <div class="board-summary">
-        <span class="summary-title">共反馈 {{ wall.totalCount }} 条建议</span>
-        <MoodBar :comments="wall.comments" />
-        <span class="summary-time">
-          <i
-            class="dot"
-            :class="wall.connectionStatus === 'online' ? 'dot-green' : (wall.connectionStatus === 'reconnecting' ? 'dot-amber' : 'dot-gray')"
-          />
-          {{ wall.connectionStatus === 'online' ? '实时同步中' : (wall.connectionStatus === 'reconnecting' ? '重连中…' : '连接已断开') }}
-          · {{ updatedLabel }} 更新
-        </span>
-      </div>
-      <div class="user-area">
-        <span class="online-chip"><i class="dot dot-green" />{{ onlineCount }} 人在线</span>
-        <button type="button" class="profile-trigger" title="完善个人资料" @click="profileOpen = true">
-          <Avatar :user="auth.user" :size="34" />
-          <span class="user-meta">
-            <strong>{{ auth.user.nickname }}</strong>
-            <small>@{{ auth.user.username }}</small>
-          </span>
-        </button>
-        <el-button size="small" plain @click="handleLogout">退出登录</el-button>
-      </div>
-    </header>
-
-    <div class="workspace-body">
-      <aside class="presence-rail" aria-label="在线成员">
-        <span
-          v-for="user in wall.onlineUsers"
+    <!-- 左侧 dock：顶部 logo + 所有评论者/在线成员头像（在线绿点）+ 底部登录用户 -->
+    <aside class="dock" aria-label="成员与在线状态">
+      <div class="dock-logo" title="鹰眼智能评论墙">✦</div>
+      <div class="dock-members">
+        <button
+          v-for="user in wall.allMembers"
           :key="user.id"
-          class="presence-avatar"
-          :title="user.nickname"
+          type="button"
+          class="dock-member"
+          :class="{ self: user.id === auth.user?.id }"
+          :title="`${user.nickname || user.username || '成员'}${wall.onlineIdSet.has(user.id) ? '（在线）' : ''}`"
+          @click="user.id === auth.user?.id && (profileOpen = true)"
         >
-          <Avatar :user="user" :size="32" />
-        </span>
-        <span v-if="onlineCount === 0" class="presence-empty">—</span>
-      </aside>
+          <Avatar :user="user" :size="32" :online="wall.onlineIdSet.has(user.id)" />
+        </button>
+        <span v-if="wall.allMembers.length === 0" class="dock-empty">·</span>
+      </div>
+      <div class="dock-self">
+        <button type="button" class="dock-member self" title="我的资料" @click="profileOpen = true">
+          <Avatar :user="auth.user" :size="34" online />
+        </button>
+      </div>
+    </aside>
 
-      <section class="canvas-area">
-        <WallCanvas />
-        <div class="toolbar-dock">
-          <Toolbar :mode="wall.mode" :organizing="wall.organizing" @change="wall.setMode" @organize="handleOrganize" />
-        </div>
-      </section>
-    </div>
+    <section class="canvas-area">
+      <!-- 悬浮统计头（参考图：居中标题 + 右上更新时间） -->
+      <div class="board-head">
+        <div class="board-title">共反馈 {{ wall.totalCount }} 条建议</div>
+        <MoodBar :comments="wall.comments" />
+      </div>
+      <div class="board-updated">
+        <i
+          class="dot"
+          :class="wall.connectionStatus === 'online' ? 'dot-green' : (wall.connectionStatus === 'reconnecting' ? 'dot-amber' : 'dot-gray')"
+        />
+        ☁ {{ wall.connectionStatus === 'online' ? '已同步' : (wall.connectionStatus === 'reconnecting' ? '重连中' : '已断开') }} · {{ updatedLabel }}
+      </div>
+
+      <WallCanvas />
+
+      <div class="toolbar-dock">
+        <Toolbar :mode="wall.mode" :organizing="wall.organizing" @change="wall.setMode" @organize="handleOrganize" />
+      </div>
+    </section>
   </div>
 
-  <ProfileDialog v-if="auth.user" v-model="profileOpen" />
+  <ProfileDialog v-if="auth.user" v-model="profileOpen" @logout="handleLogout" />
 </template>
 
 <style scoped>
@@ -142,113 +134,116 @@ async function handleOrganize() {
 .workspace {
   height: 100vh;
   display: flex;
-  flex-direction: column;
-  background: var(--wall-bg);
+  background: var(--wall-surface);
   overflow: hidden;
 }
-.topbar {
-  height: 72px;
-  padding: 0 32px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+
+/* 左侧窄 dock */
+.dock {
+  width: 56px;
   flex-shrink: 0;
+  padding: 12px 0 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
   background: var(--wall-surface);
-  border-bottom: 1px solid var(--wall-line);
-  z-index: 10;
+  border-right: 1px solid var(--wall-line);
+  z-index: 20;
 }
-.brand,
-.user-area {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.brand strong,
-.user-meta strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
-}
-.brand small,
-.user-meta small {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--wall-ink-soft);
-}
-.board-summary { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.summary-title { display: block; font-size: 15px; font-weight: 500; }
-.summary-time { display: block; margin-top: 2px; font-size: 10px; color: var(--wall-ink-soft); }
-.online-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: var(--wall-brand-soft);
-  color: var(--wall-brand-deep);
-  font-size: 11px;
-}
-.profile-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 8px 4px 4px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.profile-trigger:hover {
-  background: var(--wall-bg-soft);
-  border-color: var(--wall-line);
-}
-.workspace-body {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
-.presence-rail {
-  width: 64px;
+.dock-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #1d2129;
+  color: #fff;
+  font-size: 15px;
   flex-shrink: 0;
-  padding: 16px 0;
+}
+.dock-member {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: default;
+  border-radius: 50%;
+  line-height: 0;
+}
+.dock-member.self { cursor: pointer; }
+.dock-members {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  background: var(--wall-surface);
-  border-right: 1px solid var(--wall-line);
   overflow-y: auto;
+  width: 100%;
+  padding: 4px 0;
 }
-.presence-avatar {
-  display: inline-flex;
+.dock-members::-webkit-scrollbar { width: 0; }
+.dock-empty { color: var(--wall-ink-soft); font-size: 18px; }
+.dock-self {
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--wall-line);
+  display: flex;
+  justify-content: center;
   flex-shrink: 0;
-  border-radius: 50%;
-  box-shadow: 0 4px 10px rgba(31, 45, 61, 0.14);
 }
-.presence-empty { color: var(--wall-ink-soft); font-size: 12px; }
+
 .canvas-area {
   position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
 }
+.board-head {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.board-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #4b5563;
+  white-space: nowrap;
+}
+.board-updated {
+  position: absolute;
+  top: 22px;
+  right: 26px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: #b0b6c0;
+  pointer-events: none;
+}
 .toolbar-dock {
   position: absolute;
-  bottom: 24px;
+  bottom: 26px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
 }
-.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; }
-.dot-green { background: var(--wall-positive); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.dot-green { background: #35c46a; }
 .dot-amber { background: #e0a020; }
 .dot-gray { background: var(--wall-neutral); }
 @media (max-width: 720px) {
-  .topbar { padding: 0 16px; }
-  .user-meta, .online-chip { display: none; }
-  .presence-rail { width: 48px; }
+  .dock { width: 46px; }
+  .board-updated { display: none; }
 }
 </style>

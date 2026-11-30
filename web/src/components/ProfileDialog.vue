@@ -5,7 +5,10 @@ import { useAuthStore } from '../stores/auth'
 import Avatar from './Avatar.vue'
 
 const props = defineProps<{ modelValue: boolean }>()
-const emit = defineEmits<{ (e: 'update:modelValue', value: boolean): void }>()
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'logout'): void
+}>()
 
 const auth = useAuthStore()
 const nickname = ref('')
@@ -110,6 +113,7 @@ async function onAvatarChange(event: Event) {
       <div class="readonly-row">
         用户名 {{ auth.user.username }} · {{ auth.user.email || '邮箱未公开' }}（不可修改）
       </div>
+      <el-button class="logout-btn" text type="danger" @click="emit('logout')">退出登录</el-button>
     </div>
 
     <template #footer>
@@ -135,4 +139,5 @@ async function onAvatarChange(event: Event) {
   border-top: 1px solid var(--wall-line);
   word-break: break-all;
 }
+.logout-btn { align-self: flex-start; padding: 0; }
 </style>

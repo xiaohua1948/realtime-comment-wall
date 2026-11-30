@@ -17,6 +17,24 @@ export const useWallStore = defineStore('wall', () => {
 
   const myComments = computed(() => comments.value.filter((c) => c.authorId === viewerId.value))
   const totalCount = computed(() => comments.value.length)
+  /**
+   * dock 栏展示的全部成员：所有发过评论的人（作者离线也保留）+ 当前在线用户，
+   * 按 id 去重。资料优先取 userProfiles 快照，缺失时用在线列表或占位对象。
+   */
+  const allMembers = computed<User[]>(() => {
+    const map = new Map<string, User>()
+    for (const c of comments.value) {
+      if (map.has(c.authorId)) continue
+      const p = userProfiles.value[c.authorId]
+      map.set(c.authorId, p ?? {
+        id: c.authorId, username: '', nickname: c.authorId.slice(0, 6),
+        color: '#9aa0aa', avatarUrl: '', bio: '',
+      })
+    }
+    for (const u of onlineUsers.value) if (!map.has(u.id)) map.set(u.id, u)
+    return [...map.values()]
+  })
+  const onlineIdSet = computed(() => new Set(onlineUsers.value.map((u) => u.id)))
   /** UI 连接状态：online / reconnecting / offline */
   const connectionStatus = computed(() =>
     connected.value ? 'online' : (reconnecting.value ? 'reconnecting' : 'offline')
@@ -194,7 +212,7 @@ export const useWallStore = defineStore('wall', () => {
 
   return {
     comments, onlineUsers, userProfiles, viewerId, mode, connected, reconnecting, authExpired,
-    organizing, lastUpdatedAt, connectionStatus, myComments, totalCount,
+    organizing, lastUpdatedAt, connectionStatus, myComments, totalCount, allMembers, onlineIdSet,
     connect, disconnect, setMode,
     addComment, editComment, moveComment, movingComment, toggleLike, organize,
   }
