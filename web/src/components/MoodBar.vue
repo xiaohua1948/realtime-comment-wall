@@ -34,19 +34,19 @@ const segments = computed(() => [
 
 <style scoped>
 .mood-bar {
-  width: min(680px, 78vw);
-  min-width: 320px;
+  width: min(540px, 62vw);
+  min-width: 280px;
 }
 .mood-frame {
   background: #fff;
   border-radius: 999px;
-  padding: 9px 10px;
-  box-shadow: 0 3px 14px rgba(31, 45, 61, 0.12);
+  padding: 7px 8px;
+  box-shadow: 0 2px 10px rgba(31, 45, 61, 0.12);
 }
 .mood-track {
   display: flex;
-  gap: 4px;
-  height: 42px;
+  gap: 3px;
+  height: 32px;
   border-radius: 999px;
   overflow: hidden;
   background: #f1f1f1;
@@ -58,7 +58,7 @@ const segments = computed(() => [
   flex-basis: 0;
   min-width: 0;
   color: #fff;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -73,6 +73,6 @@ const segments = computed(() => [
 }
 .seg-negative {
   background: linear-gradient(90deg, #ff738f 0%, #fa286e 100%);
-  font-size: 12px;
+  font-size: 10px;
 }
 </style>
