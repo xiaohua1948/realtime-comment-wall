@@ -155,7 +155,8 @@ export const useWallStore = defineStore('wall', () => {
     const optimistic: Comment = {
       id: tempId, authorId: viewerId.value, content, x, y,
       mood: 'neutral', likeCount: 0, likedByMe: false,
-      createdAt: Date.now(), updatedAt: Date.now(),
+      // 与后端契约统一为秒级时间戳（显示时前端 *1000）
+      createdAt: Math.floor(Date.now() / 1000), updatedAt: Math.floor(Date.now() / 1000),
     }
     comments.value.push(optimistic)
 

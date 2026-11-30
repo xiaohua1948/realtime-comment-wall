@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Comment, Mode, User } from '../api/types'
 import Avatar from './Avatar.vue'
 import { stickyColorFor } from '../utils/stickyColor'
+import { formatDateTime } from '../utils/time'
 
 const props = defineProps<{
   comment: Comment
@@ -26,12 +27,7 @@ const cardStyle = computed(() => ({
   background: palette.value.bg,
   '--tape-color': palette.value.tape,
 }))
-const dateLabel = computed(() => {
-  const d = new Date(props.comment.createdAt)
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-})
+const dateLabel = computed(() => formatDateTime(props.comment.createdAt))
 const displayName = computed(() => props.author?.nickname || props.comment.authorId.slice(0, 10))
 
 function onPointerDown(event: PointerEvent) {
