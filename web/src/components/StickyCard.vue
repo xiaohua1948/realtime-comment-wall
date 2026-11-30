@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import type { Comment, Mode, User } from '../api/types'
 import Avatar from './Avatar.vue'
-import { moodColorFor } from '../utils/moodColor'
+import { moodBgFor } from '../utils/moodColor'
+import { stickyColorFor } from '../utils/stickyColor'
 import { formatDateTime } from '../utils/time'
 
 const props = defineProps<{
@@ -19,13 +20,14 @@ const emit = defineEmits<{
   (e: 'click-edit', comment: Comment): void
 }>()
 
-// 贴纸颜色按情绪语义着色：正面绿 / 负面红 / 中性浅灰（发布时按文字内容分类）
-const palette = computed(() => moodColorFor(props.comment.mood))
+// 底色按情绪语义（正面绿/负面粉红/中性白，发布时按文字分类）；胶带为多彩装饰色按 id 分配
+const bg = computed(() => moodBgFor(props.comment.mood))
+const tapeColor = computed(() => stickyColorFor(props.comment.id).tape)
 const cardStyle = computed(() => ({
   left: `${props.comment.x}px`,
   top: `${props.comment.y}px`,
-  background: palette.value.bg,
-  '--tape-color': palette.value.tape,
+  background: bg.value,
+  '--tape-color': tapeColor.value,
 }))
 const dateLabel = computed(() => formatDateTime(props.comment.createdAt))
 const displayName = computed(() => props.author?.nickname || props.comment.authorId.slice(0, 10))
@@ -71,11 +73,11 @@ function onLike() {
 <style scoped>
 .sticky-card {
   position: absolute;
-  width: 232px;
-  min-height: 136px;
-  padding: 28px 18px 14px;
-  border-radius: 3px;
-  box-shadow: 0 8px 20px rgba(31, 45, 61, 0.16);
+  width: 195px;
+  min-height: 132px;
+  padding: 26px 16px 12px;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(31, 45, 61, 0.14);
   user-select: none;
   transition: box-shadow 0.15s ease;
   touch-action: none;
@@ -88,21 +90,21 @@ function onLike() {
 /* 顶部斜贴胶带：颜色随配色变化 */
 .tape {
   position: absolute;
-  top: -11px;
+  top: -9px;
   left: 50%;
-  width: 76px;
-  height: 22px;
+  width: 64px;
+  height: 18px;
   transform: translateX(-50%) rotate(-4deg);
   background: var(--tape-color, rgba(255, 255, 255, 0.6));
-  opacity: 0.72;
+  opacity: 0.78;
   border-left: 1px dashed rgba(0, 0, 0, 0.05);
   border-right: 1px dashed rgba(0, 0, 0, 0.05);
 }
 .content {
-  margin: 0 0 18px;
-  font-size: 14px;
-  line-height: 1.6;
-  color: #2b3440;
+  margin: 0 0 14px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #3c3c3c;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -133,7 +135,7 @@ time { display: block; font-size: 9px; color: #9aa0aa; }
   cursor: pointer;
   padding: 4px;
 }
-.like-btn.liked { color: #e0425e; }
+.like-btn.liked { color: #ff236e; }
 .heart { font-size: 16px; }
 .count { font-variant-numeric: tabular-nums; }
 </style>
