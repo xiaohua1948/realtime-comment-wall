@@ -173,10 +173,11 @@ async function onSubmitEditor(content: string) {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 20% 15%, rgba(47, 107, 255, 0.04), transparent 35%),
-    radial-gradient(circle at 85% 80%, rgba(47, 159, 111, 0.04), transparent 35%),
-    #fbfcfd;
+  /* 需求图背景：浅灰白底 + 均匀淡紫小叉点阵（内联 SVG，避免额外资源） */
+  background-color: #fbfcfd;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50' viewBox='0 0 50 50'%3E%3Cpath d='M23 23 L27 27 M27 23 L23 27' stroke='%23d8d8e8' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 50px 50px;
 }
 .canvas-viewport.mode-create { cursor: crosshair; }
 .canvas-world {
