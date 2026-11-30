@@ -10,7 +10,7 @@ import urllib.request
 import uuid
 
 import socketio
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from api.auth import hash_password
 from api.database import AsyncSessionLocal
@@ -23,11 +23,14 @@ async def make_user(name: str) -> tuple[str, str]:
     uid = uuid.uuid4().hex
     token = secrets.token_urlsafe(24)
     async with AsyncSessionLocal() as db:
+        # 分两次 commit 保证 FK 顺序：PostgreSQL 下同一事务内 flush 顺序不保证
+        # User 先于 Session，SQLite 因插入顺序恰好正确而未暴露此问题。
         db.add(User(
             id=uid, username=f"{name}_{uid[:6]}", email=f"{uid[:6]}@example.com",
             password_hash=hash_password("secret123"), nickname=name,
             color="hsl(210 65% 55%)", created_at=int(time.time()),
         ))
+        await db.commit()
         db.add(Session(token=token, user_id=uid, created_at=int(time.time()),
                        expires_at=int(time.time()) + 3600))
         await db.commit()
@@ -146,6 +149,38 @@ async def main() -> None:
 
     await reconnected.disconnect()
     await b.disconnect()
+
+    # 清理本次 e2e 产生的真实数据，避免污染数据库（SQLite/PG 通用）
+    async with AsyncSessionLocal() as db:
+        await db.execute(
+            text(
+                "DELETE FROM likes WHERE user_id IN ("
+                "SELECT id FROM users WHERE username LIKE '甲\\_%' ESCAPE '\\' "
+                "OR username LIKE '乙\\_%' ESCAPE '\\')"
+            )
+        )
+        await db.execute(
+            text(
+                "DELETE FROM comments WHERE author_id IN ("
+                "SELECT id FROM users WHERE username LIKE '甲\\_%' ESCAPE '\\' "
+                "OR username LIKE '乙\\_%' ESCAPE '\\')"
+            )
+        )
+        await db.execute(
+            text(
+                "DELETE FROM sessions WHERE user_id IN ("
+                "SELECT id FROM users WHERE username LIKE '甲\\_%' ESCAPE '\\' "
+                "OR username LIKE '乙\\_%' ESCAPE '\\')"
+            )
+        )
+        await db.execute(
+            text(
+                "DELETE FROM users WHERE username LIKE '甲\\_%' ESCAPE '\\' "
+                "OR username LIKE '乙\\_%' ESCAPE '\\'"
+            )
+        )
+        await db.commit()
+    print("[ok] e2e 测试数据已清理")
     print("\nALL E2E CHECKS PASSED")
 
 

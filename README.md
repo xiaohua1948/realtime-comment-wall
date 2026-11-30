@@ -52,6 +52,9 @@ STORAGE_SECURE=false
 ### 方式一：本地直跑
 
 ```bash
+# 可选：启动 PostgreSQL 与 MinIO 容器（本地已验证 postgres:16 / minio/minio 镜像可用）
+docker compose up -d db minio
+
 # 前端构建（需 Node/npm）
 cd web && npm install && npm run build && cd ..
 
@@ -60,8 +63,7 @@ pip install -r api/requirements.txt
 uvicorn api.main:application --host 0.0.0.0 --port 8000
 ```
 
-未配置 `DATABASE_URL` 时默认使用本地 `data/wall.db`（SQLite），浏览器访问 `http://localhost:8000`。
-若使用 PostgreSQL，先确保连接串可达，`init_db` 会按 `documents/spec/04-data-contract.sql` 自动建表。
+`.env` 配了 `DATABASE_URL` 走 PostgreSQL（`init_db` 按 `documents/spec/04-data-contract.sql` 自动建表与轻量迁移），未配置则回退本地 `data/wall.db`（SQLite）。浏览器访问 `http://localhost:8000`。本地直跑连容器 PG 时用 `localhost:5432`（Docker 内应用容器用服务名 `db:5432`，由 compose 注入）。
 
 ### 方式二：Docker（推荐）
 
@@ -85,7 +87,7 @@ pytest api/tests -q
 PYTHONPATH=. python api/tests/e2e_socket_check.py
 ```
 
-测试环境不依赖外部 PostgreSQL：未设置 `DATABASE_URL` 时自动使用 SQLite 兼容层。
+测试环境不依赖外部 PostgreSQL：`api/tests/conftest.py` 在导入 `api.config` 前将 `DATABASE_URL` 指向独立的 `data/wall_test.db`，因此 pytest 永远走 SQLite 测试库，**不会污染 `.env` 指向的 PostgreSQL 生产库**；测试库建表同样由 `init_db` 按数据契约完成。e2e 冒烟连的是运行中的后端（走 `.env` 的连接串），脚本末尾会自动清理本次生成的测试数据（用户/会话/贴纸/点赞），可重复运行。
 
 ## 目录结构
 
@@ -125,7 +127,7 @@ GUI 交互入口在登录后画布。
 | AC-09 | 情绪着色 | `test_sentiment.py`（三类句子/否定/程度）+ `StickyCard.vue` 正绿/中灰/负红 |
 | AC-10 | 情绪概览 | `mood.test.ts` 占比计算 + `MoodBar.vue` 随评论实时更新 |
 | AC-11 | 智能整理 | `test_organize.py` + e2e：多客户端收到相同 `wall:reorganized` 坐标，正负情绪分列，整理后仍可拖动 |
-| AC-12 | 部署 | 本地直跑 + `docker compose config` 校验通过（受环境镜像拉取限制未做真实 `up`），本文档含完整启动命令与 MinIO 配置 |
+| AC-12 | 部署 | `docker compose config` 校验通过；真实启动 `postgres:16` 与 `minio/minio` 容器并验证健康：PG 建表/索引/轻量迁移/CRUD 全通过，e2e 双客户端在 PG 模式下全绿；本文档含完整启动命令与配置 |
 | AC-13 | 个人资料完善 | `test_profile.py`（两接口/校验/权限）+ `test_storage.py`（两种后端）+ e2e：头像上传多端显示、昵称签名实时同步、非法图片拒绝、离线作者资料正确 |
 
 ## 界面与截图说明
