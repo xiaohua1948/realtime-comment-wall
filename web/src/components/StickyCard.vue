@@ -73,6 +73,8 @@ function onLike() {
 <style scoped>
 .sticky-card {
   position: absolute;
+  display: flex;
+  flex-direction: column;
   width: 195px;
   min-height: 132px;
   padding: 26px 16px 12px;
@@ -101,7 +103,7 @@ function onLike() {
   border-right: 1px dashed rgba(0, 0, 0, 0.05);
 }
 .content {
-  margin: 0 0 14px;
+  margin: 0;
   font-size: 11px;
   line-height: 1.55;
   color: #3c3c3c;
@@ -112,6 +114,8 @@ function onLike() {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: auto; /* 头像/时间/点赞始终贴在卡片最下面 */
+  padding-top: 14px; /* 正文与底部信息的最小间距 */
 }
 .author-info { min-width: 0; flex: 1; }
 .author-name {
