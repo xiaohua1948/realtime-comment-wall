@@ -49,7 +49,7 @@ export function connectSocket(handlers: WallSocketHandlers): Socket {
   socket.on('comment:moved', handlers.onMoved)
   socket.on('comment:liked', handlers.onLiked)
   socket.on('wall:reorganized', handlers.onReorganized)
-  socket.on('user:profile-updated', handlers.onUserUpdated)
+  socket.on('user:profile-updated', (p: { user: User }) => handlers.onUserUpdated(p.user))
   socket.on('disconnect', handlers.onDisconnect)
   socket.on('connect_error', (err: Error) => handlers.onConnectError(err.message))
   socket.on('auth:expired', handlers.onAuthExpired)

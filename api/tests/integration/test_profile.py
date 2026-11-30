@@ -48,7 +48,7 @@ def test_update_profile_and_broadcast() -> None:
             headers=_headers(token),
         )
         assert res.status_code == 200, res.text
-        body = res.json()
+        body = res.json()["user"]  # 契约：{ user: User }
         assert body["nickname"] == "新昵称"  # 去空白
         assert body["bio"] == "新的签名"
         broadcast.assert_awaited_once()
@@ -84,24 +84,28 @@ def test_upload_avatar_local_and_broadcast() -> None:
     buf = io.BytesIO()
     Image.new("RGB", (100, 100), (10, 20, 30)).save(buf, format="PNG")
 
+    fake_url = f"http://storage.test/avatars/{uid}.webp"
     with TestClient(app) as client, patch(
         "api.profile.broadcast_profile_updated", new_callable=AsyncMock
-    ):
+    ), patch(
+        "api.profile.put_object_async", new_callable=AsyncMock, return_value=fake_url
+    ) as put_mock:
         res = client.post(
             "/api/auth/avatar",
             files={"file": ("a.png", buf.getvalue(), "image/png")},
             headers=_headers(token),
         )
         assert res.status_code == 200, res.text
-        avatar_url = res.json()["avatarUrl"]
-        assert avatar_url.startswith("/uploads/avatars/")
+        avatar_url = res.json()["user"]["avatarUrl"]
+        assert avatar_url == fake_url
         assert uid in avatar_url
-
-    # 清理本地文件
-    from pathlib import Path
-    p = Path(f"F:/Desktop/realtime-comment-wall/data/uploads/avatars/{uid}.webp")
-    if p.exists():
-        p.unlink()
+        # 验证上传的是 128x128 WebP
+        key, data, content_type = put_mock.await_args.args
+        assert key == f"avatars/{uid}.webp"
+        assert content_type == "image/webp"
+        with Image.open(io.BytesIO(data)) as img:
+            assert img.size == (128, 128)
+            assert img.format == "WEBP"
 
 
 def test_upload_avatar_rejects_bad_type() -> None:
@@ -120,9 +124,12 @@ def test_upload_avatar_ignores_client_user_id() -> None:
     uid, token = _user()
     buf = io.BytesIO()
     Image.new("RGB", (50, 50), (1, 2, 3)).save(buf, format="PNG")
+    fake_url = f"http://storage.test/avatars/{uid}.webp"
     with TestClient(app) as client, patch(
         "api.profile.broadcast_profile_updated", new_callable=AsyncMock
-    ):
+    ), patch(
+        "api.profile.put_object_async", new_callable=AsyncMock, return_value=fake_url
+    ) as put_mock:
         res = client.post(
             "/api/auth/avatar",
             data={"userId": "attacker"},
@@ -130,9 +137,5 @@ def test_upload_avatar_ignores_client_user_id() -> None:
             headers=_headers(token),
         )
         assert res.status_code == 200
-        assert uid in res.json()["avatarUrl"]  # 用的是 token 的 uid，非 attacker
-
-    from pathlib import Path
-    p = Path(f"F:/Desktop/realtime-comment-wall/data/uploads/avatars/{uid}.webp")
-    if p.exists():
-        p.unlink()
+        assert uid in res.json()["user"]["avatarUrl"]  # 用的是 token 的 uid，非 attacker
+        assert put_mock.await_args.args[0] == f"avatars/{uid}.webp"  # key 用 token 的 uid

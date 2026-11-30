@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 
 from fastapi import APIRouter, File, Header, HTTPException, UploadFile, status
+from pydantic import BaseModel
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import select
 
@@ -16,6 +17,12 @@ from api.auth import _bearer_token, _user_out, resolve_token
 from api.database import AsyncSessionLocal
 from api.models import User
 from api.schemas import ProfileIn, UserOut
+
+
+class ProfileResponse(BaseModel):
+    """资料接口统一响应包：{ user: User }（与 spec/02 契约一致）。"""
+
+    user: UserOut
 from api.socket_app import broadcast_profile_updated
 from api.storage import put_object_async
 
@@ -55,11 +62,11 @@ def _process_avatar(raw: bytes) -> bytes:
         raise HTTPException(status_code=400, detail="不是有效的图片文件")
 
 
-@router.put("/profile", response_model=UserOut)
+@router.put("/profile", response_model=ProfileResponse)
 async def update_profile(
     payload: ProfileIn,
     authorization: str | None = Header(default=None),
-) -> UserOut:
+) -> ProfileResponse:
     user = await _current_user(authorization)
     nickname = payload.nickname.strip()
     if not nickname or len(nickname) > 20:
@@ -77,14 +84,14 @@ async def update_profile(
         out = _user_out(target)
 
     await broadcast_profile_updated(out.model_dump(exclude={"email"}))
-    return out
+    return ProfileResponse(user=out)
 
 
-@router.post("/avatar", response_model=UserOut)
+@router.post("/avatar", response_model=ProfileResponse)
 async def upload_avatar(
     file: UploadFile = File(...),
     authorization: str | None = Header(default=None),
-) -> UserOut:
+) -> ProfileResponse:
     user = await _current_user(authorization)
     if file.content_type not in ALLOWED_TYPES:
         raise HTTPException(status_code=400, detail="仅支持 JPG/PNG/WebP 图片")
@@ -104,4 +111,4 @@ async def upload_avatar(
         out = _user_out(target)
 
     await broadcast_profile_updated(out.model_dump(exclude={"email"}))
-    return out
+    return ProfileResponse(user=out)
