@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Comment, Mode, User } from '../api/types'
 import Avatar from './Avatar.vue'
-import { stickyColorFor } from '../utils/stickyColor'
+import { moodColorFor } from '../utils/moodColor'
 import { formatDateTime } from '../utils/time'
 
 const props = defineProps<{
@@ -19,8 +19,8 @@ const emit = defineEmits<{
   (e: 'click-edit', comment: Comment): void
 }>()
 
-// 贴纸主色按 id 确定性分配（对齐原型的多彩便签），mood 仅作语义标记
-const palette = computed(() => stickyColorFor(props.comment.id))
+// 贴纸颜色按情绪语义着色：正面绿 / 负面红 / 中性浅灰（发布时按文字内容分类）
+const palette = computed(() => moodColorFor(props.comment.mood))
 const cardStyle = computed(() => ({
   left: `${props.comment.x}px`,
   top: `${props.comment.y}px`,
