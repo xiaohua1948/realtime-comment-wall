@@ -175,9 +175,9 @@ async function onSubmitEditor(content: string) {
   overflow: hidden;
   /* 需求图背景：浅灰白底 + 均匀淡紫小叉点阵（内联 SVG，避免额外资源） */
   background-color: #fbfcfd;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50' viewBox='0 0 50 50'%3E%3Cpath d='M23 23 L27 27 M27 23 L23 27' stroke='%23d8d8e8' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M16.5 16.5 L19.5 19.5 M19.5 16.5 L16.5 19.5' stroke='%23d8d8e8' stroke-width='0.9' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: repeat;
-  background-size: 50px 50px;
+  background-size: 36px 36px;
 }
 .canvas-viewport.mode-create { cursor: crosshair; }
 .canvas-world {
