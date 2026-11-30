@@ -6,60 +6,52 @@ import { computeMoodStats } from '../utils/mood'
 const props = defineProps<{ comments: Comment[] }>()
 
 const stats = computed(() => computeMoodStats(props.comments))
+// 参考图：整条圆角分段进度条，段内显示「情绪 百分比」，绿/灰/红
 const segments = computed(() => [
-  { key: 'positive', label: '正面', value: stats.value.positive, color: 'var(--wall-positive)' },
-  { key: 'neutral', label: '中性', value: stats.value.neutral, color: 'var(--wall-neutral)' },
-  { key: 'negative', label: '负面', value: stats.value.negative, color: 'var(--wall-negative)' },
+  { key: 'positive', label: '正面', value: stats.value.positive, color: '#3fbd6b' },
+  { key: 'neutral', label: '中性', value: stats.value.neutral, color: '#b9bfc9' },
+  { key: 'negative', label: '负面', value: stats.value.negative, color: '#ef4f6e' },
 ])
 </script>
 
 <template>
-  <div class="mood-bar" aria-label="情绪概览">
+  <div class="mood-bar" aria-label="情绪占比">
     <div class="mood-track">
       <span
         v-for="seg in segments"
         :key="seg.key"
         class="mood-seg"
         :style="{ width: `${seg.value}%`, background: seg.color }"
-        :title="`${seg.label} ${seg.value}%`"
-      />
-    </div>
-    <div class="mood-legend">
-      <span v-for="seg in segments" :key="seg.key" class="legend-item">
-        <i class="legend-dot" :style="{ background: seg.color }" />
-        {{ seg.label }} {{ seg.value }}%
+      >
+        <span v-if="seg.value >= 8">{{ seg.label }}{{ seg.value }}%</span>
       </span>
-      <span class="mood-total">共 {{ stats.total }} 条</span>
     </div>
   </div>
 </template>
 
 <style scoped>
 .mood-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  width: 100%;
+  max-width: 420px;
   min-width: 240px;
 }
 .mood-track {
   display: flex;
-  height: 6px;
+  height: 24px;
   border-radius: 999px;
   overflow: hidden;
-  background: var(--wall-bg-soft);
+  background: #eef0f3;
+  box-shadow: 0 2px 8px rgba(31, 45, 61, 0.08);
 }
 .mood-seg {
-  height: 100%;
-  transition: width 0.3s ease;
-}
-.mood-legend {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 10px;
-  color: var(--wall-ink-soft);
+  justify-content: center;
+  height: 100%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: width 0.35s ease;
 }
-.legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.legend-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
-.mood-total { margin-left: auto; white-space: nowrap; }
 </style>

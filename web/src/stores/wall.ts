@@ -14,6 +14,9 @@ export const useWallStore = defineStore('wall', () => {
   const authExpired = ref(false)
   const organizing = ref(false)
   const lastUpdatedAt = ref(0)
+  /** 智能整理为临时视图：organized=true 时显示情绪占比条；rawLayout 保存快照原始坐标用于还原 */
+  const organized = ref(false)
+  const rawLayout = ref<Record<string, { x: number; y: number }>>({})
 
   const myComments = computed(() => comments.value.filter((c) => c.authorId === viewerId.value))
   const totalCount = computed(() => comments.value.length)
@@ -67,6 +70,12 @@ export const useWallStore = defineStore('wall', () => {
         viewerId.value = vid
         // 快照的用户资料表：离线作者贴纸仍能正确渲染头像/昵称（SC-20-4）
         userProfiles.value = { ...(users || {}) }
+        // 快照是数据库的原始布局：记录坐标用于还原，并退出整理视图。
+        // 首次连接与每次重连都会触发，因此刷新/重进自然恢复原布局。
+        const raw: Record<string, { x: number; y: number }> = {}
+        for (const c of list) raw[c.id] = { x: c.x, y: c.y }
+        rawLayout.value = raw
+        organized.value = false
         connected.value = true
       },
       onPresence: (users) => { onlineUsers.value = users },
@@ -82,8 +91,9 @@ export const useWallStore = defineStore('wall', () => {
         }
       },
       onReorganized: ({ comments: moved }) => {
-        // 服务端权威坐标，逐条更新（SC-17-1 双端一致）
+        // 临时按情绪聚类展示（服务端只算不落库），逐条应用统一坐标（SC-17-1 双端一致）
         for (const m of moved) setPosition(m.id, m.x, m.y)
+        organized.value = true
         lastUpdatedAt.value = Date.now()
       },
       onUserUpdated: (updated) => {
@@ -119,6 +129,20 @@ export const useWallStore = defineStore('wall', () => {
     reconnecting.value = false
     comments.value = []
     onlineUsers.value = []
+    organized.value = false
+    rawLayout.value = {}
+  }
+
+  /** 退出智能整理临时视图，把贴纸坐标还原为快照里的原始布局。 */
+  function restoreLayout() {
+    for (const c of comments.value) {
+      const raw = rawLayout.value[c.id]
+      if (raw) {
+        c.x = raw.x
+        c.y = raw.y
+      }
+    }
+    organized.value = false
   }
 
   function setMode(next: Mode) {
@@ -216,7 +240,8 @@ export const useWallStore = defineStore('wall', () => {
   return {
     comments, onlineUsers, userProfiles, viewerId, mode, connected, reconnecting, authExpired,
     organizing, lastUpdatedAt, connectionStatus, myComments, totalCount, allMembers, onlineIdSet,
+    organized, rawLayout,
     connect, disconnect, setMode,
-    addComment, editComment, moveComment, movingComment, toggleLike, organize,
+    addComment, editComment, moveComment, movingComment, toggleLike, organize, restoreLayout,
   }
 })

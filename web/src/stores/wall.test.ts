@@ -131,17 +131,51 @@ describe('wall store', () => {
     expect(store.connectionStatus).toBe('offline')
   })
 
-  it('wall:reorganized 按服务端权威坐标更新贴纸位置', () => {
+  it('wall:reorganized 临时应用坐标并进入整理视图（不落库）', () => {
     const store = useWallStore()
     const h: Record<string, (...args: any[]) => void> = {}
     api.connectSocket.mockImplementation((handlers) => Object.assign(h, handlers))
 
     store.connect()
-    store.comments.push(comment({ id: 'c1', x: 100, y: 200 }))
-    h.onReorganized({ comments: [{ id: 'c1', x: 500, y: 600 }] })
+    h.onState({ comments: [comment({ id: 'c1', x: 100, y: 200 })], onlineUsers: [], viewerId: 'u1' })
+    expect(store.organized).toBe(false)
 
+    h.onReorganized({ comments: [{ id: 'c1', x: 500, y: 600 }] })
     expect(store.comments[0].x).toBe(500)
     expect(store.comments[0].y).toBe(600)
+    expect(store.organized).toBe(true)
+  })
+
+  it('restoreLayout 还原为快照原始坐标并退出整理视图', () => {
+    const store = useWallStore()
+    const h: Record<string, (...args: any[]) => void> = {}
+    api.connectSocket.mockImplementation((handlers) => Object.assign(h, handlers))
+
+    store.connect()
+    h.onState({ comments: [comment({ id: 'c1', x: 100, y: 200 })], onlineUsers: [], viewerId: 'u1' })
+    h.onReorganized({ comments: [{ id: 'c1', x: 500, y: 600 }] })
+    expect(store.organized).toBe(true)
+
+    store.restoreLayout()
+    expect(store.comments[0].x).toBe(100)
+    expect(store.comments[0].y).toBe(200)
+    expect(store.organized).toBe(false)
+  })
+
+  it('重连快照恢复原始布局（刷新后不再显示整理视图）', () => {
+    const store = useWallStore()
+    const h: Record<string, (...args: any[]) => void> = {}
+    api.connectSocket.mockImplementation((handlers) => Object.assign(h, handlers))
+
+    store.connect()
+    h.onState({ comments: [comment({ id: 'c1', x: 100, y: 200 })], onlineUsers: [], viewerId: 'u1' })
+    h.onReorganized({ comments: [{ id: 'c1', x: 500, y: 600 }] })
+    expect(store.organized).toBe(true)
+
+    // 重连后服务端下发原始坐标快照
+    h.onState({ comments: [comment({ id: 'c1', x: 100, y: 200 })], onlineUsers: [], viewerId: 'u1' })
+    expect(store.comments[0].x).toBe(100)
+    expect(store.organized).toBe(false)
   })
 
   it('organize 成功后重置 organizing 状态，失败返回错误', async () => {

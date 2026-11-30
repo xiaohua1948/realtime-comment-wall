@@ -51,8 +51,25 @@ def compute_layout(items: list[dict]) -> dict[str, tuple[float, float]]:
     return result
 
 
+async def compute_organized_layout() -> list[dict]:
+    """只计算按情绪聚类的坐标并广播，**不持久化**。
+
+    智能整理是临时视图：客户端应用新坐标展示，但数据库保留用户的原始布局，
+    下次打开（重新拉 wall:state 快照）自然恢复原样。
+    """
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(Comment))
+        comments = result.scalars().all()
+        items = [{"id": c.id, "mood": c.mood} for c in comments]
+        layout = compute_layout(items)
+        return [
+            {"id": cid, "x": xy[0], "y": xy[1]}
+            for cid, xy in layout.items()
+        ]
+
+
 async def organize_all() -> list[dict]:
-    """读取所有评论，计算布局并持久化坐标，返回更新后的 [{id,x,y}]。"""
+    """兼容旧调用：计算布局并持久化坐标。现网 organize:auto 已改用只读预览。"""
     async with AsyncSessionLocal() as db:
         result = await db.execute(select(Comment))
         comments = result.scalars().all()

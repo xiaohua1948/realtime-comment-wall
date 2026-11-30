@@ -117,7 +117,8 @@ async function handleOrganize() {
       <!-- 悬浮统计头（参考图：居中标题 + 右上更新时间） -->
       <div class="board-head">
         <div class="board-title">共反馈 {{ wall.totalCount }} 条建议</div>
-        <MoodBar :comments="wall.comments" />
+        <!-- 智能整理临时视图：点击整理后才显示参考图的情绪占比进度条 -->
+        <MoodBar v-if="wall.organized" :comments="wall.comments" class="board-mood" />
       </div>
       <div class="board-updated">
         <i
@@ -130,7 +131,14 @@ async function handleOrganize() {
       <WallCanvas />
 
       <div class="toolbar-dock">
-        <Toolbar :mode="wall.mode" :organizing="wall.organizing" @change="wall.setMode" @organize="handleOrganize" />
+        <Toolbar
+          :mode="wall.mode"
+          :organizing="wall.organizing"
+          :organized="wall.organized"
+          @change="wall.setMode"
+          @organize="handleOrganize"
+          @restore="wall.restoreLayout"
+        />
       </div>
     </section>
   </div>
@@ -239,6 +247,7 @@ async function handleOrganize() {
   color: #4b5563;
   white-space: nowrap;
 }
+.board-mood { margin-top: 4px; }
 .board-updated {
   position: absolute;
   top: 22px;

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { Mode } from '../api/types'
 
-defineProps<{ mode: Mode; organizing: boolean }>()
+defineProps<{ mode: Mode; organizing: boolean; organized: boolean }>()
 const emit = defineEmits<{
   (e: 'change', mode: Mode): void
   (e: 'organize'): void
+  (e: 'restore'): void
 }>()
 
 // 参考图工具栏：＋ 新增 / ▷ 智能整理 / 手型 拖动（点赞直接点贴纸爱心）
@@ -31,11 +32,21 @@ const modes: { key: Mode; label: string; icon: string }[] = [
     <button
       type="button"
       class="tool-btn organize-btn"
+      :class="{ active: organized }"
       :disabled="organizing"
-      title="按情绪智能整理画布"
+      :title="organized ? '按情绪重新整理画布' : '按情绪智能整理画布'"
       @click="emit('organize')"
     >
       <span class="icon">{{ organizing ? '◌' : '▷' }}</span>
+    </button>
+    <button
+      v-if="organized"
+      type="button"
+      class="tool-btn restore-btn"
+      title="还原到原始布局"
+      @click="emit('restore')"
+    >
+      <span class="icon">↩</span>
     </button>
   </div>
 </template>
@@ -73,4 +84,6 @@ const modes: { key: Mode; label: string; icon: string }[] = [
 .organize-btn { color: #6b7280; }
 .organize-btn:hover { background: var(--wall-bg-soft); }
 .organize-btn:disabled { opacity: 0.5; cursor: wait; }
+.restore-btn { color: var(--wall-brand); }
+.restore-btn:hover { background: var(--wall-brand-soft); }
 </style>
