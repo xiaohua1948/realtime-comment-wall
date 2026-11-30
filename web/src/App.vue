@@ -64,7 +64,11 @@ async function handleOrganize() {
 
 <template>
   <div v-if="!auth.ready" class="boot-screen">
-    <span class="dock-logo">✦</span>
+    <span class="dock-logo">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-8.2L7 21v-3.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5Z" fill="#fff" />
+      </svg>
+    </span>
     <p>正在检查登录状态…</p>
   </div>
 
@@ -73,7 +77,14 @@ async function handleOrganize() {
   <div v-else class="workspace">
     <!-- 左侧 dock：顶部 logo + 所有评论者/在线成员头像（在线绿点）+ 底部登录用户 -->
     <aside class="dock" aria-label="成员与在线状态">
-      <div class="dock-logo" title="鹰眼智能评论墙">✦</div>
+      <div class="dock-logo" title="鹰眼智能评论墙">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-8.2L7 21v-3.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5Z"
+            fill="#fff"
+          />
+        </svg>
+      </div>
       <div class="dock-members">
         <button
           v-for="user in wall.allMembers"
