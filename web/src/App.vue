@@ -65,8 +65,10 @@ async function handleOrganize() {
 <template>
   <div v-if="!auth.ready" class="boot-screen">
     <span class="dock-logo">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-        <path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-8.2L7 21v-3.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5Z" fill="#fff" />
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path d="M3.5 10.8 12 3.5l8.5 7.3" />
+        <path d="M5.6 9.7V20h12.8V9.7" />
+        <path d="M9.8 20v-5.6h4.4V20" />
       </svg>
     </span>
     <p>正在检查登录状态…</p>
@@ -77,14 +79,14 @@ async function handleOrganize() {
   <div v-else class="workspace">
     <!-- 左侧 dock：顶部 logo + 所有评论者/在线成员头像（在线绿点）+ 底部登录用户 -->
     <aside class="dock" aria-label="成员与在线状态">
-      <div class="dock-logo" title="鹰眼智能评论墙">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path
-            d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-8.2L7 21v-3.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5Z"
-            fill="#fff"
-          />
+      <button type="button" class="dock-logo home-btn" title="返回登录页" @click="handleLogout">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M3.5 10.8 12 3.5l8.5 7.3" />
+          <path d="M5.6 9.7V20h12.8V9.7" />
+          <path d="M9.8 20v-5.6h4.4V20" />
+          <path d="M16.2 5.3V3.1h2.2v3.6" />
         </svg>
-      </div>
+      </button>
       <div class="dock-members">
         <button
           v-for="user in wall.allMembers"
@@ -173,6 +175,8 @@ async function handleOrganize() {
   font-size: 15px;
   flex-shrink: 0;
 }
+.home-btn { border: none; padding: 0; cursor: pointer; transition: background 0.15s ease, transform 0.15s ease; }
+.home-btn:hover { background: #333a45; transform: translateY(-1px); }
 .dock-member {
   display: inline-flex;
   padding: 0;
