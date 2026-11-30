@@ -75,6 +75,7 @@ function onLike() {
   position: absolute;
   display: flex;
   flex-direction: column;
+  font-family: 'Microsoft YaHei', '微软雅黑', sans-serif; /* 评论贴纸字体：微软雅黑优先 */
   width: 195px;
   min-height: 132px;
   padding: 26px 16px 12px;
