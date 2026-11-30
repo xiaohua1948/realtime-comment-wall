@@ -31,15 +31,22 @@ def compute_layout(items: list[dict]) -> dict[str, tuple[float, float]]:
             groups[mood].append(item["id"])
 
     result: dict[str, tuple[float, float]] = {}
+    # 最后一张卡片底边不得越出画布，否则触发数据契约 CHECK(y <= 1080) 约束
+    max_bottom = VIRTUAL_HEIGHT - CARD_HEIGHT
     for col_idx, mood in enumerate(MOOD_ORDER):
         ids = groups[mood]
         center_x = COLUMN_CENTERS[col_idx]
         x = center_x - CARD_WIDTH / 2
-        # 垂直方向整体居中
-        block_height = len(ids) * CARD_HEIGHT + max(0, len(ids) - 1) * GAP_Y
+        n = len(ids)
+        if n == 0:
+            continue
+        # 行距自适应：贴纸多时压缩间距，保证整列都落在画布内（大墙也能整理）
+        ideal_step = CARD_HEIGHT + GAP_Y
+        step = min(ideal_step, (max_bottom - TOP_MARGIN) / (n - 1)) if n > 1 else 0.0
+        block_height = (n - 1) * step + CARD_HEIGHT
         start_y = max(TOP_MARGIN, (VIRTUAL_HEIGHT - block_height) / 2)
         for row, cid in enumerate(ids):
-            y = start_y + row * (CARD_HEIGHT + GAP_Y)
+            y = start_y + row * step
             result[cid] = (float(x), float(y))
     return result
 

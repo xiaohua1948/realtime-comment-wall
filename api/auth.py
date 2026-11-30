@@ -55,7 +55,24 @@ def _user_out(user: User) -> UserOut:
         email=user.email,
         nickname=user.nickname,
         color=user.color,
+        avatarUrl=user.avatar_url,
+        bio=user.bio,
     )
+
+
+def user_profile(user: User) -> dict:
+    """在线列表/快照/广播用的用户资料（与前端 User 契约一致，不含 email）。
+
+    用 getattr 兜底字段，兼容旧测试替身与未迁移数据行。
+    """
+    return {
+        "id": user.id,
+        "username": user.username,
+        "nickname": user.nickname,
+        "color": user.color,
+        "avatarUrl": getattr(user, "avatar_url", "") or "",
+        "bio": getattr(user, "bio", "") or "",
+    }
 
 
 def send_verification_email(email: str, code: str) -> None:

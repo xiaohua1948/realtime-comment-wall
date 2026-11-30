@@ -27,8 +27,9 @@ type Ack = (res: { ok: boolean; data?: any; error?: string }) => void
 
 | 事件 | 载荷 | 触发 |
 | --- | --- | --- |
-| `wall:state` | `{ comments: Comment[], onlineUsers: User[], viewerId: string }` | 连接成功后立即下发，重连后重新下发 |
+| `wall:state` | `{ comments: Comment[], onlineUsers: User[], viewerId: string, users: Record<string, User> }` | 连接成功后立即下发，重连后重新下发；`users` 含所有评论作者+在线用户资料，供离线作者头像渲染 |
 | `presence:update` | `{ users: User[] }` | 在线成员变化 |
+| `user:profile-updated` | `{ user: User }` | 用户修改昵称/签名/头像后广播给所有客户端 |
 | `comment:created` | `Comment` | 有人新增贴纸 |
 | `comment:updated` | `Comment` | 有人修改贴纸内容 |
 | `comment:moving` | `{ id, x, y }` | 拖动过程中（节流） |
@@ -45,6 +46,8 @@ interface User {
   username: string
   nickname: string
   color: string
+  avatarUrl: string  // 空串表示未上传头像，回退首字符+color
+  bio: string
 }
 
 interface Comment {

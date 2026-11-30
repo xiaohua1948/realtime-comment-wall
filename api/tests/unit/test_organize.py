@@ -36,5 +36,17 @@ def test_coordinates_inside_canvas() -> None:
         assert 0 <= y <= 1080
 
 
+def test_large_wall_stays_inside_canvas() -> None:
+    """贴纸很多时行距自适应，坐标不越界（避免 CHECK 约束失败）。"""
+    items = [
+        {"id": f"g{i}", "mood": "negative"} for i in range(30)
+    ]
+    layout = compute_layout(items)
+    assert len(layout) == 30
+    for x, y in layout.values():
+        assert 0 <= x <= 1920
+        assert 0 <= y <= 1080 - 132  # 卡片底边不越界
+
+
 def test_empty_input() -> None:
     assert compute_layout([]) == {}

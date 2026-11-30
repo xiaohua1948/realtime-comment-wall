@@ -52,6 +52,32 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** 更新昵称/签名：成功后用服务端返回的用户资料覆盖本地。 */
+  async function updateProfile(nickname: string, bio: string): Promise<boolean> {
+    try {
+      const result = await authApi.updateProfile(nickname, bio)
+      user.value = result.user
+      error.value = ''
+      return true
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : '保存失败'
+      return false
+    }
+  }
+
+  /** 上传头像：成功后用服务端返回的 avatarUrl 覆盖本地。 */
+  async function uploadAvatar(file: File): Promise<boolean> {
+    try {
+      const result = await authApi.uploadAvatar(file)
+      user.value = result.user
+      error.value = ''
+      return true
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : '头像上传失败'
+      return false
+    }
+  }
+
   async function logout() {
     try {
       await authApi.logout()
@@ -78,5 +104,8 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, ready, error, register, verifyRegister, login, logout, check }
+  return {
+    user, ready, error, register, verifyRegister, login, logout, check,
+    updateProfile, uploadAvatar,
+  }
 })

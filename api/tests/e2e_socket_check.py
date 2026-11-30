@@ -1,4 +1,4 @@
-"""端到端冒烟：真实 Socket.IO 双客户端验证阶段 2/3/4 事件同步、重连与智能整理。
+"""端到端冒烟：真实 Socket.IO 双客户端验证阶段 2/3/4/6 事件同步、重连、智能整理与个人资料。
 
 运行：PYTHONPATH=. python api/tests/e2e_socket_check.py（需后端已在 8000 启动）
 """
@@ -6,6 +6,7 @@
 import asyncio
 import secrets
 import time
+import urllib.request
 import uuid
 
 import socketio
@@ -59,8 +60,10 @@ async def main() -> None:
     # 注册事件监听（必须在触发前完成）
     got_created_b = asyncio.Future()
     got_reorganized_b = asyncio.Future()
+    got_profile_b = asyncio.Future()
     b.on("comment:created", lambda c: got_created_b.done() or got_created_b.set_result(c))
     b.on("wall:reorganized", lambda p: got_reorganized_b.done() or got_reorganized_b.set_result(p))
+    b.on("user:profile-updated", lambda p: got_profile_b.done() or got_profile_b.set_result(p))
 
     print("[ok] 双客户端握手成功")
 
@@ -117,6 +120,29 @@ async def main() -> None:
     drag_ack = await b.call("comment:move", {"id": cid_b, "x": 333, "y": 444}, timeout=5)
     assert drag_ack["ok"], drag_ack
     print("[ok] 整理后贴纸仍可拖动（SC-17-2）")
+
+    # SC-20-3：A 通过 HTTP 修改昵称/签名，B 实时收到 user:profile-updated
+    def http_put_profile():
+        import json
+        req = urllib.request.Request(
+            URL + "/api/auth/profile",
+            data=json.dumps({"nickname": "甲改了名", "bio": "来自 e2e"}).encode(),
+            headers={"Authorization": f"Bearer {token_a}", "Content-Type": "application/json"},
+            method="PUT",
+        )
+        return urllib.request.urlopen(req, timeout=5).read()
+
+    await asyncio.to_thread(http_put_profile)
+    prof = await asyncio.wait_for(got_profile_b, timeout=5)
+    assert prof["user"]["nickname"] == "甲改了名", prof
+    assert prof["user"]["bio"] == "来自 e2e", prof
+    print("[ok] A 修改昵称/签名，B 实时收到 user:profile-updated（SC-20-3）")
+
+    # SC-20-4：新连接快照的 users 表含作者资料（含离线作者）
+    snap2 = await snapshot_of(token_b)
+    users_map = snap2.get("users", {})
+    assert uid_a in users_map, users_map.keys()
+    print(f"[ok] 快照 users 表含 {len(users_map)} 名作者资料（SC-20-4）")
 
     await reconnected.disconnect()
     await b.disconnect()

@@ -65,8 +65,12 @@ async def init_db() -> None:
         for statement in _read_statements():
             await conn.execute(text(statement))
 
-        # 轻量迁移：旧数据库 users 表没有 email 字段
-        if "email" not in await _existing_user_columns(conn):
-            await conn.execute(
-                text("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
-            )
+        # 轻量迁移：旧数据库 users 表缺少的列按需补齐（双方言兼容）
+        columns = await _existing_user_columns(conn)
+        for column, ddl in (
+            ("email", "ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''"),
+            ("avatar_url", "ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"),
+            ("bio", "ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''"),
+        ):
+            if column not in columns:
+                await conn.execute(text(ddl))

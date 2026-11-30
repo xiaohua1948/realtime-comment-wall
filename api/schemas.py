@@ -33,6 +33,13 @@ class UserOut(BaseModel):
     email: str
     nickname: str
     color: str
+    avatarUrl: str = ""
+    bio: str = ""
+
+
+class ProfileIn(BaseModel):
+    nickname: str = Field(min_length=1, max_length=20)
+    bio: str = Field(default="", max_length=60)
 
 
 class CommentOut(BaseModel):

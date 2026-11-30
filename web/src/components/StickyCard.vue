@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Comment, Mode, User } from '../api/types'
+import Avatar from './Avatar.vue'
 
 const props = defineProps<{
   comment: Comment
@@ -24,8 +25,6 @@ const dateLabel = computed(() => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 })
 const displayName = computed(() => props.author?.nickname || props.comment.authorId.slice(0, 10))
-const initial = computed(() => displayName.value.slice(0, 1).toUpperCase())
-const avatarColor = computed(() => props.author?.color || '#6b7280')
 
 function onPointerDown(event: PointerEvent) {
   emit('pointerdown', event, props.comment)
@@ -45,7 +44,7 @@ function onLike() {
     <span class="tape" aria-hidden="true" />
     <p class="content" @dblclick="emit('click-edit', comment)">{{ comment.content }}</p>
     <footer class="meta">
-      <span class="author-avatar" :style="{ background: avatarColor }">{{ initial }}</span>
+      <Avatar :user="author" :size="28" />
       <div class="author-info">
         <span class="author-name">{{ displayName }}</span>
         <time>{{ dateLabel }}</time>

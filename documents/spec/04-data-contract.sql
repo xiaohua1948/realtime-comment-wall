@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   nickname      TEXT NOT NULL,
   color         TEXT NOT NULL,
+  avatar_url    TEXT NOT NULL DEFAULT '',
+  bio           TEXT NOT NULL DEFAULT '',
   created_at    INTEGER NOT NULL
 );
 

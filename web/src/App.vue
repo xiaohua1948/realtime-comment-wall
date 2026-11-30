@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AuthDialog from './components/AuthDialog.vue'
 import WallCanvas from './components/WallCanvas.vue'
 import Toolbar from './components/Toolbar.vue'
 import MoodBar from './components/MoodBar.vue'
+import Avatar from './components/Avatar.vue'
+import ProfileDialog from './components/ProfileDialog.vue'
 import { useAuthStore } from './stores/auth'
 import { useWallStore } from './stores/wall'
 
 const auth = useAuthStore()
 const wall = useWallStore()
+const profileOpen = ref(false)
 
 const onlineCount = computed(() => wall.onlineUsers.length)
 const updatedLabel = computed(() => {
@@ -25,6 +28,16 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => wall.disconnect())
+
+// 本人资料在其他设备被修改时，通过广播同步到本地 auth store（SC-20-3）
+watch(() => wall.userProfiles[wall.viewerId], (profile) => {
+  if (profile && auth.user && profile.id === auth.user.id) {
+    auth.user.nickname = profile.nickname
+    auth.user.avatarUrl = profile.avatarUrl
+    auth.user.bio = profile.bio
+    auth.user.color = profile.color
+  }
+})
 
 // 运行期 token 失效：服务端推送 auth:expired 后跳回登录页（SC-03-3）
 watch(() => wall.authExpired, (expired) => {
@@ -79,28 +92,27 @@ async function handleOrganize() {
       </div>
       <div class="user-area">
         <span class="online-chip"><i class="dot dot-green" />{{ onlineCount }} 人在线</span>
-        <span class="avatar" :style="{ background: auth.user.color }">
-          {{ auth.user.nickname.slice(0, 1) }}
-        </span>
-        <div class="user-meta">
-          <strong>{{ auth.user.nickname }}</strong>
-          <small>@{{ auth.user.username }}</small>
-        </div>
+        <button type="button" class="profile-trigger" title="完善个人资料" @click="profileOpen = true">
+          <Avatar :user="auth.user" :size="34" />
+          <span class="user-meta">
+            <strong>{{ auth.user.nickname }}</strong>
+            <small>@{{ auth.user.username }}</small>
+          </span>
+        </button>
         <el-button size="small" plain @click="handleLogout">退出登录</el-button>
       </div>
     </header>
 
     <div class="workspace-body">
       <aside class="presence-rail" aria-label="在线成员">
-        <div
+        <span
           v-for="user in wall.onlineUsers"
           :key="user.id"
           class="presence-avatar"
-          :style="{ background: user.color }"
           :title="user.nickname"
         >
-          {{ user.nickname.slice(0, 1) }}
-        </div>
+          <Avatar :user="user" :size="32" />
+        </span>
         <span v-if="onlineCount === 0" class="presence-empty">—</span>
       </aside>
 
@@ -112,6 +124,8 @@ async function handleOrganize() {
       </section>
     </div>
   </div>
+
+  <ProfileDialog v-if="auth.user" v-model="profileOpen" />
 </template>
 
 <style scoped>
@@ -175,14 +189,21 @@ async function handleOrganize() {
   color: var(--wall-brand-deep);
   font-size: 11px;
 }
-.avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 14px;
+.profile-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.profile-trigger:hover {
+  background: var(--wall-bg-soft);
+  border-color: var(--wall-line);
 }
 .workspace-body {
   flex: 1;
@@ -202,14 +223,9 @@ async function handleOrganize() {
   overflow-y: auto;
 }
 .presence-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 13px;
+  display: inline-flex;
   flex-shrink: 0;
+  border-radius: 50%;
   box-shadow: 0 4px 10px rgba(31, 45, 61, 0.14);
 }
 .presence-empty { color: var(--wall-ink-soft); font-size: 12px; }

@@ -17,9 +17,9 @@ from socketio.exceptions import ConnectionRefusedError
 from sqlalchemy import select
 
 from api import comments, organize
-from api.auth import resolve_token
+from api.auth import resolve_token, user_profile
 from api.database import AsyncSessionLocal
-from api.models import Comment
+from api.models import Comment, User
 from api.schemas import (
     CommentCreateIn,
     CommentLikeIn,
@@ -86,6 +86,31 @@ async def _broadcast_presence() -> None:
     await sio.emit("presence:update", {"users": list(seen.values())})
 
 
+async def _build_user_profiles() -> dict[str, dict]:
+    """所有评论作者 + 在线用户的资料表，供贴纸在作者离线时仍渲染昵称/头像。"""
+    ids: set[str] = set()
+    async with AsyncSessionLocal() as db:
+        authors = await db.execute(select(Comment.author_id).distinct())
+        ids.update(row[0] for row in authors)
+        if ids:
+            users = await db.execute(select(User).where(User.id.in_(ids)))
+            profiles = {u.id: user_profile(u) for u in users.scalars().all()}
+        else:
+            profiles = {}
+    # 在线用户即使没有评论也要出现
+    for u in sid_to_user.values():
+        profiles.setdefault(u["id"], u)
+    return profiles
+
+
+async def broadcast_profile_updated(profile: dict) -> None:
+    """资料变更后更新在线缓存并广播给所有客户端。"""
+    for sid, cached in list(sid_to_user.items()):
+        if cached["id"] == profile["id"]:
+            sid_to_user[sid] = profile
+    await sio.emit("user:profile-updated", {"user": profile})
+
+
 async def _load_comment(comment_id: str) -> Comment | None:
     async with AsyncSessionLocal() as db:
         result = await db.execute(select(Comment).where(Comment.id == comment_id))
@@ -106,12 +131,7 @@ async def connect(sid: str, environ: dict, auth: dict | None = None) -> None:
     if user is None:
         raise ConnectionRefusedError("unauthorized")
 
-    profile = {
-        "id": user.id,
-        "username": user.username,
-        "nickname": user.nickname,
-        "color": user.color,
-    }
+    profile = user_profile(user)
     sid_to_user[sid] = profile
     sid_to_token[sid] = token
 
@@ -123,6 +143,7 @@ async def connect(sid: str, environ: dict, auth: dict | None = None) -> None:
             "comments": await comments.get_all_comments(user.id),
             "onlineUsers": list(unique_users),
             "viewerId": user.id,
+            "users": await _build_user_profiles(),
         },
         to=sid,
     )

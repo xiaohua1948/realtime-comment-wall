@@ -33,9 +33,19 @@ SMTP_PORT=465
 SMTP_USER=你的邮箱@qq.com
 SMTP_PASSWORD=SMTP授权码
 SMTP_FROM_NAME=鹰眼智能评论墙
+
+# MinIO 对象存储（头像）；留空 STORAGE_ENDPOINT 则回退本地文件存储
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=minioadmin123
+STORAGE_ENDPOINT=minio:9000          # 本地直跑填 localhost:9000
+STORAGE_ACCESS_KEY=minioadmin
+STORAGE_SECRET_KEY=minioadmin123
+STORAGE_BUCKET=wall-avatars
+STORAGE_PUBLIC_BASE_URL=http://localhost:9000
+STORAGE_SECURE=false
 ```
 
-`.env` 已被 git 忽略，不会提交到仓库。注册时系统发送 6 位验证码，5 分钟有效，60 秒内不可重复发送。
+`.env` 已被 git 忽略，不会提交到仓库。注册时系统发送 6 位验证码，5 分钟有效，60 秒内不可重复发送。头像存 MinIO 时需保证 `STORAGE_PUBLIC_BASE_URL` 对浏览器可达（多机访问改成宿主机地址）；未配置端点时回退到本地 `data/uploads`，由 `/uploads` 静态路由提供。
 
 ## 部署
 
@@ -59,7 +69,7 @@ uvicorn api.main:application --host 0.0.0.0 --port 8000
 docker compose up --build
 ```
 
-Compose 会同时启动 `postgres:16`（服务名 `db`）与应用容器，通过 `DATABASE_URL=postgresql+asyncpg://wall:wallpass@db:5432/wall` 连接；数据库数据在命名卷 `pg-data` 中。容器启动后访问 `http://localhost:8000`。
+Compose 会同时启动 `postgres:16`（服务名 `db`）、`minio`（头像对象存储，API 端口 9000 / 控制台 9001）与应用容器，通过 `DATABASE_URL=postgresql+asyncpg://wall:wallpass@db:5432/wall` 连接；数据库数据在命名卷 `pg-data` 中，头像对象在 `minio-data` 中。容器启动后访问 `http://localhost:8000`，MinIO 控制台为 `http://localhost:9001`（默认账号密码见 `.env.example`）。
 
 ## 测试
 
@@ -90,11 +100,13 @@ docker-compose.yml   应用 + PostgreSQL 编排
 
 ## 状态
 
-阶段 0～5（工程骨架、账号体系、画布贴纸、实时在线、拓展功能、收尾验收）全部完成并通过测试：前端 23 项、后端 48 项测试通过，`npm run build` 与 `docker compose config` 校验通过，Socket.IO 双客户端端到端冒烟通过（含断线重连、智能整理正负分列），SRS 第 6 章 AC-01～AC-12 逐条走查通过。测试结构为 `unit/` + `integration/`。持久化已迁移至 PostgreSQL 16（测试保留 SQLite 兼容层）。
+阶段 0～6（工程骨架、账号体系、画布贴纸、实时在线、拓展功能、收尾验收、个人资料完善）全部完成并通过测试：前端 25 项、后端测试通过，`npm run build` 与 `docker compose config` 校验通过，Socket.IO 双客户端端到端冒烟通过（含断线重连、智能整理正负分列、资料变更广播），SRS 第 6 章 AC-01～AC-13 逐条走查通过。测试结构为 `unit/` + `integration/`。持久化使用 PostgreSQL 16（测试保留 SQLite 兼容层），头像存 MinIO 对象存储（未配端点时回退本地文件）。
 
 - 阶段 2：1920×1080 虚拟画布等比缩放、三模式工具栏（新增/拖动/点赞）、贴纸气泡编辑与字数校验、服务端权威校验（作者编辑/拖动、不可自赞）、拖动过程节流广播、点赞按接收者派生、全量快照 `wall:state` 与在线用户去重、客户端乐观更新与失败回滚。
 - 阶段 3：在线用户 presence 广播与多标签去重、断线自动重连（socket.io reconnection）+ 重连后全量快照幂等回填、顶部连接状态提示、运行期 token 失效巡检（每 10 秒）并推送 `auth:expired` 跳登录页。
 - 阶段 4：jieba + 情感词典（含否定/程度规则）自动着色（正绿/中灰/负红）、顶部情绪占比条 `MoodBar`（随评论实时更新）、按情绪聚类的智能整理（服务端 `organize.py` 计算三列网格坐标并持久化，`organize:auto` 触发 + `wall:reorganized` 广播，整理后仍可编辑拖动）。
+- 阶段 5：AC-01～AC-12 逐条验收走查，补齐重复用户名/拖动权限/在线去重测试，补充界面与截图说明。
+- 阶段 6：个人资料完善——点头像/昵称弹窗，头像上传（JPG/PNG/WebP ≤2MB，Pillow 中心裁切 128×128 WebP）、昵称与个性签名编辑；`ObjectStorage` 抽象 + MinIO（未配端点回退本地文件），`user:profile-updated` 多端实时同步，`wall:state.users` 保证离线作者贴纸仍显示正确昵称/头像。设计见 `documents/06-profile-design.md`。
 
 GUI 交互入口在登录后画布。
 
@@ -113,7 +125,8 @@ GUI 交互入口在登录后画布。
 | AC-09 | 情绪着色 | `test_sentiment.py`（三类句子/否定/程度）+ `StickyCard.vue` 正绿/中灰/负红 |
 | AC-10 | 情绪概览 | `mood.test.ts` 占比计算 + `MoodBar.vue` 随评论实时更新 |
 | AC-11 | 智能整理 | `test_organize.py` + e2e：多客户端收到相同 `wall:reorganized` 坐标，正负情绪分列，整理后仍可拖动 |
-| AC-12 | 部署 | 本地直跑 + `docker compose config` 校验通过（受环境镜像拉取限制未做真实 `up`），本文档含完整启动命令 |
+| AC-12 | 部署 | 本地直跑 + `docker compose config` 校验通过（受环境镜像拉取限制未做真实 `up`），本文档含完整启动命令与 MinIO 配置 |
+| AC-13 | 个人资料完善 | `test_profile.py`（两接口/校验/权限）+ `test_storage.py`（两种后端）+ e2e：头像上传多端显示、昵称签名实时同步、非法图片拒绝、离线作者资料正确 |
 
 ## 界面与截图说明
 

@@ -47,8 +47,37 @@ Header: `Authorization: Bearer <token>`。
 ## GET /api/auth/me
 
 Header: `Authorization: Bearer <token>`。
-响应：`{ "user": { "id": "...", "username": "...", "nickname": "...", "color": "..." } }`。
+响应：`{ "user": { "id": "...", "username": "...", "nickname": "...", "color": "...", "avatarUrl": "...", "bio": "..." } }`。
 错误：401 `{ "detail": "无效的登录状态" }`。
+
+## PUT /api/auth/profile
+
+Header: `Authorization: Bearer <token>`。
+更新当前用户的昵称与个性签名（身份从 token 解析，忽略请求中的 userId）。
+
+```json
+// Request
+{ "nickname": "张伟", "bio": "让每一次反馈都被看见" }
+// 200 Response
+{ "user": { "id": "...", "username": "...", "nickname": "张伟", "color": "...", "avatarUrl": "...", "bio": "让每一次反馈都被看见" } }
+```
+
+约束：`nickname` 去空白后 1–20 字符；`bio` ≤ 60 字符，可为空串；用户名与邮箱不可修改。
+成功时服务端广播 `user:profile-updated`。错误：400 参数错误，401 未认证。
+
+## POST /api/auth/avatar
+
+Header: `Authorization: Bearer <token>`，`Content-Type: multipart/form-data`。
+上传当前用户头像（身份从 token 解析）。
+
+```text
+// Request: file=<图片二进制>
+// 200 Response
+{ "user": { "id": "...", "nickname": "...", "avatarUrl": "http://.../avatars/{id}.webp", "bio": "..." } }
+```
+
+约束：类型限 `image/jpeg`、`image/png`、`image/webp`；≤ 2MB；服务端用 Pillow 校验为合法图片后中心裁切为 128×128 并转 WebP（quality 80）；对象 key 为 `avatars/{user_id}.webp`（同一用户覆盖）；成功时写 `users.avatar_url` 并广播 `user:profile-updated`。
+错误：400 类型/大小/图片非法，401 未认证，500 存储失败。
 
 ## 静态资源
 

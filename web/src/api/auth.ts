@@ -1,8 +1,11 @@
 export interface User {
   id: string
   username: string
+  email: string
   nickname: string
   color: string
+  avatarUrl: string
+  bio: string
 }
 
 export interface AuthResult {
@@ -69,4 +72,28 @@ export function logout() {
 
 export function me() {
   return request<User>('/api/auth/me')
+}
+
+export function updateProfile(nickname: string, bio: string) {
+  return request<{ user: User }>('/api/auth/profile', {
+    method: 'PUT',
+    body: JSON.stringify({ nickname, bio }),
+  })
+}
+
+export function uploadAvatar(file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  const token = localStorage.getItem('wall-token')
+  return fetch('/api/auth/avatar', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  }).then(async (response) => {
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}))
+      throw new Error(body.detail || `上传失败 (${response.status})`)
+    }
+    return (await response.json()) as { user: User }
+  })
 }

@@ -6,6 +6,7 @@ import type { Comment, Mode, User } from '../api/types'
 export const useWallStore = defineStore('wall', () => {
   const comments = ref<Comment[]>([])
   const onlineUsers = ref<User[]>([])
+  const userProfiles = ref<Record<string, User>>({})
   const viewerId = ref('')
   const mode = ref<Mode>('create')
   const connected = ref(false)
@@ -39,10 +40,12 @@ export const useWallStore = defineStore('wall', () => {
   /** 连接评论墙，注册全部实时事件。 */
   function connect() {
     socketApi.connectSocket({
-      onState: ({ comments: list, onlineUsers: users, viewerId: vid }) => {
+      onState: ({ comments: list, onlineUsers: online, viewerId: vid, users }) => {
         comments.value = list
-        onlineUsers.value = users
+        onlineUsers.value = online
         viewerId.value = vid
+        // 快照的用户资料表：离线作者贴纸仍能正确渲染头像/昵称（SC-20-4）
+        userProfiles.value = { ...(users || {}) }
         connected.value = true
       },
       onPresence: (users) => { onlineUsers.value = users },
@@ -61,6 +64,12 @@ export const useWallStore = defineStore('wall', () => {
         // 服务端权威坐标，逐条更新（SC-17-1 双端一致）
         for (const m of moved) setPosition(m.id, m.x, m.y)
         lastUpdatedAt.value = Date.now()
+      },
+      onUserUpdated: (updated) => {
+        // 广播携带最新资料：更新资料表缓存与在线列表对应的用户（SC-20-3）
+        userProfiles.value = { ...userProfiles.value, [updated.id]: updated }
+        const idx = onlineUsers.value.findIndex((u) => u.id === updated.id)
+        if (idx >= 0) onlineUsers.value[idx] = updated
       },
       // 首次连接与重连成功都会触发：重连时服务端自动下发 wall:state 全量快照，
       // onState 整体替换 comments，天然幂等，不产生重复数据（SC-14-1）。
@@ -184,7 +193,7 @@ export const useWallStore = defineStore('wall', () => {
   }
 
   return {
-    comments, onlineUsers, viewerId, mode, connected, reconnecting, authExpired,
+    comments, onlineUsers, userProfiles, viewerId, mode, connected, reconnecting, authExpired,
     organizing, lastUpdatedAt, connectionStatus, myComments, totalCount,
     connect, disconnect, setMode,
     addComment, editComment, moveComment, movingComment, toggleLike, organize,

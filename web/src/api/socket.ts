@@ -4,7 +4,12 @@ import type { Ack, Comment, User } from './types'
 let socket: Socket | null = null
 
 export interface WallSocketHandlers {
-  onState: (payload: { comments: Comment[]; onlineUsers: User[]; viewerId: string }) => void
+  onState: (payload: {
+    comments: Comment[]
+    onlineUsers: User[]
+    viewerId: string
+    users: Record<string, User>
+  }) => void
   onPresence: (users: User[]) => void
   onCreated: (comment: Comment) => void
   onUpdated: (comment: Comment) => void
@@ -12,6 +17,7 @@ export interface WallSocketHandlers {
   onMoved: (payload: { id: string; x: number; y: number }) => void
   onLiked: (payload: { id: string; likeCount: number; likedByMe: boolean }) => void
   onReorganized: (payload: { comments: { id: string; x: number; y: number }[] }) => void
+  onUserUpdated: (user: User) => void
   onConnected: () => void
   onDisconnect: () => void
   onConnectError: (message: string) => void
@@ -43,6 +49,7 @@ export function connectSocket(handlers: WallSocketHandlers): Socket {
   socket.on('comment:moved', handlers.onMoved)
   socket.on('comment:liked', handlers.onLiked)
   socket.on('wall:reorganized', handlers.onReorganized)
+  socket.on('user:profile-updated', handlers.onUserUpdated)
   socket.on('disconnect', handlers.onDisconnect)
   socket.on('connect_error', (err: Error) => handlers.onConnectError(err.message))
   socket.on('auth:expired', handlers.onAuthExpired)

@@ -169,4 +169,38 @@ describe('wall store', () => {
     await first
     expect(store.organizing).toBe(false)
   })
+
+  it('onState 的 users 资料表填充 userProfiles（离线作者可渲染）', () => {
+    const store = useWallStore()
+    let onState!: (p: any) => void
+    api.connectSocket.mockImplementation((h) => { onState = h.onState })
+
+    store.connect()
+    const offlineAuthor = { id: 'offline', nickname: '离线作者', color: '#f00', avatarUrl: '/a.webp', bio: '' }
+    onState({
+      comments: [comment({ id: 'c1' })],
+      onlineUsers: [],
+      viewerId: 'u1',
+      users: { offline: offlineAuthor },
+    })
+
+    expect(store.userProfiles['offline']).toEqual(offlineAuthor)
+  })
+
+  it('onUserUpdated 更新资料表与在线列表对应项', () => {
+    const store = useWallStore()
+    const h: Record<string, (...args: any[]) => void> = {}
+    api.connectSocket.mockImplementation((handlers) => Object.assign(h, handlers))
+
+    store.connect()
+    const oldUser = { id: 'u1', nickname: '旧', color: '#fff', avatarUrl: '', bio: '' }
+    h.onState({ comments: [], onlineUsers: [oldUser], viewerId: 'u1', users: { u1: oldUser } })
+
+    const updated = { ...oldUser, nickname: '新', avatarUrl: '/new.webp', bio: '签名' }
+    h.onUserUpdated(updated)
+
+    expect(store.userProfiles['u1'].nickname).toBe('新')
+    expect(store.userProfiles['u1'].avatarUrl).toBe('/new.webp')
+    expect(store.onlineUsers[0].nickname).toBe('新')
+  })
 })

@@ -15,6 +15,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String, nullable=False)
     nickname: Mapped[str] = mapped_column(String, nullable=False)
     color: Mapped[str] = mapped_column(String, nullable=False)
+    avatar_url: Mapped[str] = mapped_column(String, nullable=False, default="")
+    bio: Mapped[str] = mapped_column(String, nullable=False, default="")
     created_at: Mapped[int] = mapped_column(Integer, nullable=False)
 
 

@@ -42,7 +42,8 @@ onMounted(() => {
 onBeforeUnmount(() => resizeObserver?.disconnect())
 
 function authorOf(comment: Comment) {
-  return wall.onlineUsers.find((u) => u.id === comment.authorId)
+  // 从快照资料表取，作者离线后仍能正确渲染昵称/头像（SC-20-4）
+  return wall.userProfiles[comment.authorId]
 }
 
 function onCanvasClick(event: PointerEvent) {

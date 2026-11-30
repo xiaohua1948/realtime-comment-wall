@@ -5,6 +5,8 @@ export interface User {
   username: string
   nickname: string
   color: string
+  avatarUrl: string
+  bio: string
 }
 
 export interface Comment {
