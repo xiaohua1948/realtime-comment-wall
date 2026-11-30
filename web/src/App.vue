@@ -22,12 +22,17 @@ const updatedLabel = computed(() => {
 })
 
 onMounted(() => {
-  auth.check().then((ok) => {
-    if (ok) wall.connect()
-  })
+  // 只恢复登录态；连接由下方 watch(auth.user) 统一驱动，
+  // 这样登录/注册/刷新三条路径都会连上 socket，无需刷新即可加载贴纸。
+  auth.check()
 })
 
 onBeforeUnmount(() => wall.disconnect())
+
+// 登录态从无到有：建立 socket 连接并拉取全量快照（修复登录后需刷新才显示贴纸）
+watch(() => auth.user, (user, prev) => {
+  if (user && !prev) wall.connect()
+})
 
 // 本人资料在其他设备被修改时，通过广播同步到本地 auth store（SC-20-3）
 watch(() => wall.userProfiles[wall.viewerId], (profile) => {
